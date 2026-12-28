@@ -1,5 +1,7 @@
 # Local Quran Read-Along Player
 
+**Live App:** [https://quran-read-along-player.vercel.app](https://quran-read-along-player.vercel.app)
+
 An offline-first, distraction-free local video player built for Quran students and educators. Plays locally stored audio-visual Quran read-along videos directly from your PC drive using the **File System Access API** and **IndexedDB**—with zero backend, zero cloud uploads, and automatic progress resume.
 
 ## Features
