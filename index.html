@@ -14,6 +14,21 @@
     <title>Quran Read-Along Player</title>
   </head>
   <body>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('quran_player_theme_v1');
+          var mode =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          document.documentElement.dataset.theme = mode;
+          document.documentElement.style.colorScheme = mode;
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

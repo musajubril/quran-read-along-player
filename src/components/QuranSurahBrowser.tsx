@@ -93,7 +93,7 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
         <div className="reciter-select-wrap">
           <Select value={selectedReciterId} onValueChange={onSelectReciter}>
             <SelectTrigger
-              className="h-10 w-full bg-[#fffdf9] border-[#d7ccb8] text-[#153c3d] font-semibold"
+              className="h-10 w-full bg-background border-input text-foreground font-semibold"
               aria-label="Choose Quran Reciter"
             >
               <SelectValue placeholder="Select a reciter" />

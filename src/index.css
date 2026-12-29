@@ -3193,3 +3193,243 @@ code {
     position: static;
   }
 }
+
+/* ==========================================================================
+   Dark Mode Theme — Restful Midnight Emerald Mushaf Palette
+   ========================================================================== */
+
+:root[data-theme='dark'] {
+  --bg-page: #0b1314;
+  --bg-subtle: #152224;
+  --bg-surface: #111c1e;
+  --bg-surface-warm: #152326;
+  --bg-stage: #070d0e;
+
+  --text-primary: #eef4f2;
+  --text-secondary: #b5c6c4;
+  --text-muted: #849a98;
+
+  --teal-900: #e7f3f0;
+  --teal-800: #2f8b7d;
+  --teal-700: #3ba393;
+  --teal-100: #152e2d;
+
+  --emerald-600: #38a072;
+  --emerald-500: #46b885;
+  --emerald-100: #132e24;
+
+  --gold-600: #e0b35e;
+  --gold-500: #e6be72;
+  --gold-100: #2a2417;
+
+  --rust-600: #e28666;
+  --rust-100: #2e1b16;
+
+  --border-light: #1e3134;
+  --border-medium: #2a4246;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.48);
+
+  /* Sync shadcn / Tailwind v4 semantic tokens for dark mode */
+  --color-background: #111c1e;
+  --color-foreground: #eef4f2;
+  --color-popover: #142224;
+  --color-popover-foreground: #eef4f2;
+  --color-primary: #2f8b7d;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #172729;
+  --color-secondary-foreground: #eef4f2;
+  --color-muted: #172729;
+  --color-muted-foreground: #8ea3a1;
+  --color-accent: #1c3536;
+  --color-accent-foreground: #eef4f2;
+  --color-border: #24393c;
+  --color-input: #2c4549;
+  --color-ring: #3ba393;
+}
+
+:root[data-theme='dark'] body {
+  background-image:
+    radial-gradient(circle at 0% 0%, rgba(224, 179, 94, 0.06), transparent 38%),
+    radial-gradient(circle at 100% 0%, rgba(47, 139, 125, 0.1), transparent 38%);
+}
+
+:root[data-theme='dark'] .app-header {
+  background: rgba(11, 19, 20, 0.9);
+  border-bottom-color: var(--border-light);
+}
+
+:root[data-theme='dark'] .theme-toggle-btn {
+  color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .hero-card {
+  background: linear-gradient(135deg, #122123 0%, #122925 60%, #102420 100%);
+  border-color: #214a3d;
+}
+
+:root[data-theme='dark'] .meta-pill {
+  background: rgba(15, 27, 29, 0.85);
+  border-color: var(--border-medium);
+}
+
+:root[data-theme='dark'] .dash-greeting-card {
+  background: linear-gradient(135deg, #121e20 0%, #162425 65%, #122522 100%);
+  border-color: var(--border-light);
+}
+
+:root[data-theme='dark'] .dash-night-alert-pill,
+:root[data-theme='dark'] .night-eyebrow,
+:root[data-theme='dark'] .night-mode-pill,
+:root[data-theme='dark'] .night-repeat-pill,
+:root[data-theme='dark'] .streak-icon-moon {
+  background: #1a213b;
+  color: #a9b8f5;
+}
+
+:root[data-theme='dark'] .streak-icon-flame {
+  background: #2f1e15;
+  color: #f0955a;
+}
+
+:root[data-theme='dark'] .stat-card-featured {
+  background: linear-gradient(135deg, #121f21 0%, #122922 100%);
+  border-color: #224d3d;
+}
+
+:root[data-theme='dark'] .streak-card-night {
+  background: linear-gradient(135deg, #121c24 0%, #151c2e 100%);
+  border-color: #263154;
+}
+
+:root[data-theme='dark'] .night-sunnah-section {
+  background: linear-gradient(180deg, #111c1e 0%, #121a27 100%);
+  border-color: #232f4a;
+}
+
+:root[data-theme='dark'] .night-item-done {
+  background: #122820;
+  border-color: #24523f;
+}
+
+:root[data-theme='dark'] .night-stepper {
+  background: #121a27;
+}
+
+:root[data-theme='dark'] .surah-card-bookmarked {
+  background: #122622;
+  border-color: #265743;
+}
+
+:root[data-theme='dark'] .cal-cell-completed {
+  background: #132f24;
+  border-color: #255944;
+}
+
+:root[data-theme='dark'] .cal-cell-missed {
+  background: #2e1b16;
+  border-color: #5b3126;
+}
+
+:root[data-theme='dark'] .cal-cell-today-pending {
+  background: #211f16;
+  border-color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .cal-night-star,
+:root[data-theme='dark'] .legend-moon-icon {
+  color: #9cb0f5;
+}
+
+:root[data-theme='dark'] .mushaf-stage {
+  background: linear-gradient(180deg, #0d1719 0%, #0b1314 100%);
+}
+
+:root[data-theme='dark'] .mushaf-surah-banner {
+  background: linear-gradient(135deg, #122022 0%, #122924 100%);
+  border-color: #22473c;
+}
+
+:root[data-theme='dark'] .ayah-card {
+  background: #111c1e;
+  border-color: var(--border-light);
+}
+
+:root[data-theme='dark'] .ayah-card:hover {
+  background: #152326;
+  border-color: var(--border-medium);
+}
+
+:root[data-theme='dark'] .ayah-card-active {
+  background: linear-gradient(135deg, #132524 0%, #132e26 100%);
+  border-color: var(--emerald-500);
+  box-shadow: 0 0 0 3px rgba(70, 184, 133, 0.18), var(--shadow-md);
+}
+
+:root[data-theme='dark'] .ayah-arabic {
+  color: #f4f1e8;
+}
+
+:root[data-theme='dark'] .ayah-transliteration {
+  color: #82d4c2;
+}
+
+:root[data-theme='dark'] .quran-controls-dock {
+  background: rgba(15, 25, 27, 0.95);
+  border-top-color: var(--border-medium);
+}
+
+:root[data-theme='dark'] .banner-notice {
+  background: #2b2416;
+  border-color: rgba(224, 179, 94, 0.35);
+  color: #f1d497;
+}
+
+:root[data-theme='dark'] .header-hasanat-chip {
+  background: #2a2315;
+  border-color: rgba(224, 179, 94, 0.38);
+  color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .header-hasanat-chip:hover {
+  background: #362d1b;
+}
+
+:root[data-theme='dark'] .reel-exported-box {
+  background: #122820;
+  border-color: #24523f;
+}
+
+:root[data-theme='dark'] .btn-secondary {
+  background: #152426;
+  border-color: var(--border-medium);
+  color: var(--text-primary);
+}
+
+:root[data-theme='dark'] .btn-secondary:hover {
+  background: #1c2f32;
+  border-color: var(--teal-700);
+}
+
+:root[data-theme='dark'] .mode-tab-active,
+:root[data-theme='dark'] .filter-tab-active {
+  background: #1d3134;
+  color: #eef4f2;
+}
+
+:root[data-theme='dark'] .ab-btn-set {
+  background: #1a2c2e;
+  color: var(--gold-500);
+}
+
+:root[data-theme='dark'] .seg-btn:hover,
+:root[data-theme='dark'] .ab-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef4f2;
+}
+
+:root[data-theme='dark'] .icon-undone {
+  color: #4f6769;
+}

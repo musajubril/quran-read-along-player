@@ -620,11 +620,11 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
             <Select value={reciterId} onValueChange={onReciterChange}>
               <SelectTrigger
                 size="sm"
-                className="w-[185px] bg-[#f3ecde] border-[#e7dfd0] text-[#153c3d] font-semibold"
+                className="w-[185px] bg-secondary border-border text-foreground font-semibold"
                 aria-label="Switch Reciter"
               >
                 <span className="flex items-center gap-1.5 truncate">
-                  <Headphones size={13} className="shrink-0 text-[#4c6263]" />
+                  <Headphones size={13} className="shrink-0 text-muted-foreground" />
                   <SelectValue placeholder="Reciter" />
                 </span>
               </SelectTrigger>

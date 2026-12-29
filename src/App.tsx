@@ -16,6 +16,7 @@ import { SurahLibraryGrid } from './components/SurahLibraryGrid';
 import { type NightSunnahId } from './data/nightSunnah';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { useTheme } from './hooks/useTheme';
 import { DEFAULT_RECITER_ID, fetchSurahList } from './services/quranApi';
 import {
   computeDashboardMetrics,
@@ -59,6 +60,7 @@ import type {
 export const App: React.FC = () => {
   const library = useMediaLibrary();
   const pwa = usePwaInstall();
+  const { theme, toggleTheme } = useTheme();
 
   // Mode switcher: Dashboard | Quran & Reciters | Local Videos
   const [mode, setMode] = useState<AppMode>(() => loadSavedAppMode() ?? 'dashboard');
@@ -641,6 +643,8 @@ export const App: React.FC = () => {
       <Header
         mode={mode}
         onModeChange={handleModeChange}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         todayHasanat={dashboardMetrics.todayHasanat}
         folderName={library.folderName}
         trackCount={library.tracks.length}

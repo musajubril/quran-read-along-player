@@ -8,15 +8,20 @@ import {
   Keyboard,
   LayoutDashboard,
   ListVideo,
+  Moon,
   Sparkles,
+  Sun,
   WifiOff,
 } from 'lucide-react';
+import type { ThemeMode } from '../hooks/useTheme';
 import type { AppMode } from '../types/quran';
 import { formatHasanatCompact } from '../utils/hasanat';
 
 interface HeaderProps {
   mode: AppMode;
   onModeChange: (mode: AppMode) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   todayHasanat: number;
   folderName: string | null;
   trackCount: number;
@@ -32,6 +37,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   mode,
   onModeChange,
+  theme,
+  onToggleTheme,
   todayHasanat,
   folderName,
   trackCount,
@@ -152,6 +159,16 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{mode === 'quran' ? 'Surahs' : 'Playlist'}</span>
             </button>
           )}
+
+          <button
+            type="button"
+            className="btn-icon theme-toggle-btn"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
 
           <button
             type="button"
