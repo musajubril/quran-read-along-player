@@ -1,16 +1,16 @@
 export {};
 
 declare global {
-  interface FileSystemPermissionDescriptor {
+  interface LocalFsPermissionDescriptor {
     mode?: 'read' | 'readwrite';
   }
 
   interface FileSystemHandle {
     queryPermission?: (
-      descriptor?: FileSystemPermissionDescriptor
+      descriptor?: LocalFsPermissionDescriptor
     ) => Promise<PermissionState>;
     requestPermission?: (
-      descriptor?: FileSystemPermissionDescriptor
+      descriptor?: LocalFsPermissionDescriptor
     ) => Promise<PermissionState>;
   }
 

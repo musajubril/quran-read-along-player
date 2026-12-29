@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BookOpen,
+  Clapperboard,
   Download,
   Film,
   FolderOpen,
@@ -56,7 +57,9 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'Hasanat · Streaks · Night Sunnah'
                 : mode === 'quran'
                   ? 'Synced Text & Reciter Audio'
-                  : 'Local Offline Video Player'}
+                  : mode === 'reels'
+                    ? '9:16 Social Media Clip Studio'
+                    : 'Local Offline Video Player'}
             </span>
           </span>
         </button>
@@ -80,6 +83,15 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <BookOpen size={15} />
             <span>Quran & Reciters</span>
+          </button>
+          <button
+            type="button"
+            className={`mode-tab ${mode === 'reels' ? 'mode-tab-active' : ''}`}
+            onClick={() => onModeChange('reels')}
+            aria-pressed={mode === 'reels'}
+          >
+            <Clapperboard size={15} />
+            <span>Reel Studio</span>
           </button>
           <button
             type="button"

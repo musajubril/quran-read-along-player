@@ -11,6 +11,7 @@ import { QuranReadAlongPlayer } from './components/QuranReadAlongPlayer';
 import { QuranSurahBrowser } from './components/QuranSurahBrowser';
 import { QuranSurahDrawer } from './components/QuranSurahDrawer';
 import { ReadAlongPlayer } from './components/ReadAlongPlayer';
+import { ReelStudio } from './components/ReelStudio';
 import { SurahLibraryGrid } from './components/SurahLibraryGrid';
 import { type NightSunnahId } from './data/nightSunnah';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
@@ -689,11 +690,14 @@ export const App: React.FC = () => {
               quranProgress={quranProgress}
               onContinueQuran={handleContinueQuran}
               onBrowseQuran={() => handleModeChange('quran')}
+              onOpenReelStudio={() => handleModeChange('reels')}
               onStartNightSunnah={handleStartNightSunnah}
               onToggleNightItem={handleToggleNightItem}
               onUpdateProfile={handleUpdateProfile}
             />
           )
+        ) : mode === 'reels' ? (
+          <ReelStudio surahs={surahs} defaultReciterId={selectedReciterId} />
         ) : mode === 'quran' ? (
           activeSurahNumber !== null ? (
             <QuranReadAlongPlayer
@@ -825,9 +829,11 @@ export const App: React.FC = () => {
           Quran Read-Along Player ·{' '}
           {mode === 'dashboard'
             ? 'Hasanat Tracker · Streaks · Before-Sleep Sunnah Verses'
-            : mode === 'quran'
-              ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
-              : '100% Offline Local Video Mode · Auto-Save Active'}
+            : mode === 'reels'
+              ? 'Quran Reel Studio · 9:16 Client-Side MP4 Export'
+              : mode === 'quran'
+                ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
+                : '100% Offline Local Video Mode · Auto-Save Active'}
         </span>
       </footer>
 

@@ -1,0 +1,787 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clapperboard,
+  Clock,
+  Download,
+  ImagePlus,
+  Loader2,
+  Play,
+  Sparkles,
+  Square,
+  Upload,
+  X,
+} from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  getReelDimensions,
+  REEL_THEMES,
+  VIRAL_PASSAGE_PRESETS,
+  type ReelAspectRatio,
+  type ReelThemeId,
+} from '../data/reelThemes';
+import {
+  FEATURED_RECITERS,
+  fetchSurahDetail,
+  getReciterById,
+} from '../services/quranApi';
+import type { QuranAyah, SurahSummary } from '../types/quran';
+import { formatTime } from '../utils/format';
+import {
+  exportQuranReel,
+  prepareReelAudio,
+  type ExportedReelResult,
+  type ExportProgress,
+} from '../utils/reelExporter';
+import {
+  renderReelFrame,
+  type ReelAyahSegment,
+  type ReelRenderOptions,
+} from '../utils/reelRenderer';
+
+interface ReelStudioProps {
+  surahs: SurahSummary[];
+  defaultReciterId: string;
+}
+
+const MAX_CLIP_AYAHS = 20;
+
+export const ReelStudio: React.FC<ReelStudioProps> = ({
+  surahs,
+  defaultReciterId,
+}) => {
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previewAudioCtxRef = useRef<AudioContext | null>(null);
+  const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Passage defaults to Surah Ash-Shu'ara 26:88-93 ("A Sound Heart")
+  const [surahNumber, setSurahNumber] = useState<number>(26);
+  const [startAyah, setStartAyah] = useState<number>(88);
+  const [endAyah, setEndAyah] = useState<number>(93);
+  const [reciterId, setReciterId] = useState<string>(defaultReciterId);
+  const [themeId, setThemeId] = useState<ReelThemeId>('rainy-midnight');
+  const [aspectRatio, setAspectRatio] = useState<ReelAspectRatio>('9:16');
+  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [showTransliteration, setShowTransliteration] = useState<boolean>(false);
+  const [showReciterCredit, setShowReciterCredit] = useState<boolean>(true);
+  const [scrimOpacity, setScrimOpacity] = useState<number>(0.48);
+  const [customImage, setCustomImage] = useState<HTMLImageElement | null>(null);
+  const [customImageName, setCustomImageName] = useState<string | null>(null);
+
+  // Loaded Surah text state
+  const [surahAyahs, setSurahAyahs] = useState<QuranAyah[]>([]);
+  const [surahEnglishName, setSurahEnglishName] = useState<string>("Ash-Shu'ara");
+  const [isLoadingText, setIsLoadingText] = useState<boolean>(true);
+  const [textError, setTextError] = useState<string | null>(null);
+
+  // Interactive audio preview state
+  const [isLoadingPreviewAudio, setIsLoadingPreviewAudio] = useState<boolean>(false);
+  const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
+  const [previewSegments, setPreviewSegments] = useState<ReelAyahSegment[] | null>(null);
+  const [previewDurationSec, setPreviewDurationSec] = useState<number | null>(null);
+  const previewStartWallRef = useRef<number>(0);
+
+  // Export state
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportedUrl, setExportedUrl] = useState<string | null>(null);
+  const [exportedMeta, setExportedMeta] = useState<ExportedReelResult | null>(null);
+
+  const selectedSurahSummary = useMemo(
+    () => surahs.find((s) => s.number === surahNumber) ?? null,
+    [surahs, surahNumber]
+  );
+  const maxAyahInSurah = selectedSurahSummary?.numberOfAyahs ?? 227;
+
+  // Stop audio preview cleanly
+  const stopAudioPreview = useCallback(() => {
+    try {
+      previewSourceRef.current?.stop();
+    } catch {
+      // Already stopped
+    }
+    previewSourceRef.current = null;
+    if (previewAudioCtxRef.current) {
+      void previewAudioCtxRef.current.close();
+      previewAudioCtxRef.current = null;
+    }
+    setIsPlayingPreview(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopAudioPreview();
+      abortControllerRef.current?.abort();
+    };
+  }, [stopAudioPreview]);
+
+  // Revoke previous exported blob URL when replaced or unmounted
+  useEffect(() => {
+    return () => {
+      if (exportedUrl) URL.revokeObjectURL(exportedUrl);
+    };
+  }, [exportedUrl]);
+
+  // Load Surah Arabic + Transliteration + Translation
+  useEffect(() => {
+    let cancelled = false;
+    setIsLoadingText(true);
+    setTextError(null);
+    stopAudioPreview();
+    setPreviewSegments(null);
+    setPreviewDurationSec(null);
+
+    async function load() {
+      try {
+        const detail = await fetchSurahDetail(surahNumber, reciterId);
+        if (cancelled) return;
+        setSurahAyahs(detail.ayahs);
+        setSurahEnglishName(detail.surah.englishName);
+        setIsLoadingText(false);
+      } catch (err) {
+        if (cancelled) return;
+        setTextError(
+          err instanceof Error ? err.message : 'Unable to load Surah verses for clip studio.'
+        );
+        setIsLoadingText(false);
+      }
+    }
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [surahNumber, reciterId, stopAudioPreview]);
+
+  // Reset prepared audio preview whenever range changes
+  useEffect(() => {
+    stopAudioPreview();
+    setPreviewSegments(null);
+    setPreviewDurationSec(null);
+  }, [startAyah, endAyah, stopAudioPreview]);
+
+  const clampedStart = Math.max(1, Math.min(startAyah, maxAyahInSurah));
+  const clampedEnd = Math.max(
+    clampedStart,
+    Math.min(endAyah, Math.min(maxAyahInSurah, clampedStart + MAX_CLIP_AYAHS - 1))
+  );
+
+  const selectedAyahs = useMemo(
+    () =>
+      surahAyahs.filter(
+        (a) => a.numberInSurah >= clampedStart && a.numberInSurah <= clampedEnd
+      ),
+    [surahAyahs, clampedStart, clampedEnd]
+  );
+
+  // Estimate duration from Arabic character count (~13 chars/sec avg murattal pace)
+  const estimatedDurationSec = useMemo(() => {
+    if (previewDurationSec !== null) return previewDurationSec;
+    if (selectedAyahs.length === 0) return 0;
+    return selectedAyahs.reduce(
+      (sum, a) => sum + Math.max(3.8, a.arabicText.length / 13.5) + 0.35,
+      0.6
+    );
+  }, [previewDurationSec, selectedAyahs]);
+
+  // Fallback synthetic segments for silent live animation preview before audio is fetched
+  const activeSegments = useMemo<ReelAyahSegment[]>(() => {
+    if (previewSegments && previewSegments.length > 0) return previewSegments;
+    let cursor = 0;
+    return selectedAyahs.map((ayah) => {
+      const dur = Math.max(4, ayah.arabicText.length / 13.5);
+      const seg: ReelAyahSegment = {
+        ayah,
+        startSec: cursor,
+        endSec: cursor + dur,
+      };
+      cursor += dur;
+      return seg;
+    });
+  }, [previewSegments, selectedAyahs]);
+
+  const reciter = useMemo(() => getReciterById(reciterId), [reciterId]);
+
+  const renderOptions = useMemo<ReelRenderOptions>(
+    () => ({
+      surahName: surahEnglishName,
+      startAyah: clampedStart,
+      endAyah: clampedEnd,
+      reciterName: reciter.englishName,
+      themeId,
+      aspectRatio,
+      showTranslation,
+      showTransliteration,
+      showReciterCredit,
+      customImage,
+      scrimOpacity,
+    }),
+    [
+      surahEnglishName,
+      clampedStart,
+      clampedEnd,
+      reciter.englishName,
+      themeId,
+      aspectRatio,
+      showTranslation,
+      showTransliteration,
+      showReciterCredit,
+      customImage,
+      scrimOpacity,
+    ]
+  );
+
+  // Continuous live Canvas preview loop
+  useEffect(() => {
+    const canvas = previewCanvasRef.current;
+    if (!canvas) return;
+    const { width, height } = getReelDimensions(aspectRatio);
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    const loopStart = performance.now();
+
+    const draw = (now: number) => {
+      const totalDur = Math.max(1, estimatedDurationSec);
+      const timeSec = isPlayingPreview
+        ? Math.min(totalDur, (now - previewStartWallRef.current) / 1000)
+        : ((now - loopStart) / 1000) % totalDur;
+
+      renderReelFrame(ctx, width, height, activeSegments, totalDur, timeSec, renderOptions);
+      rafId = requestAnimationFrame(draw);
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafId);
+  }, [aspectRatio, activeSegments, estimatedDurationSec, isPlayingPreview, renderOptions]);
+
+  const handleApplyPreset = (presetId: string) => {
+    const preset = VIRAL_PASSAGE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    setSurahNumber(preset.surahNumber);
+    setStartAyah(preset.startAyah);
+    setEndAyah(preset.endAyah);
+    if (themeId !== 'custom-image') {
+      setThemeId(preset.recommendedTheme);
+    }
+  };
+
+  const handleCustomImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      setCustomImage(img);
+      setCustomImageName(file.name);
+      setThemeId('custom-image');
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+    e.target.value = '';
+  };
+
+  const handleToggleAudioPreview = async () => {
+    if (isPlayingPreview) {
+      stopAudioPreview();
+      return;
+    }
+    if (selectedAyahs.length === 0) return;
+
+    setExportError(null);
+    setIsLoadingPreviewAudio(true);
+
+    try {
+      const prepared = await prepareReelAudio(selectedAyahs, reciterId);
+      setPreviewSegments(prepared.segments);
+      setPreviewDurationSec(prepared.totalDurationSec);
+
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx({ sampleRate: prepared.combinedBuffer.sampleRate });
+      const source = ctx.createBufferSource();
+      source.buffer = prepared.combinedBuffer;
+      source.connect(ctx.destination);
+      source.onended = () => {
+        setIsPlayingPreview(false);
+      };
+
+      previewAudioCtxRef.current = ctx;
+      previewSourceRef.current = source;
+      previewStartWallRef.current = performance.now();
+      source.start();
+      setIsPlayingPreview(true);
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : 'Unable to preview audio for this selection.'
+      );
+    } finally {
+      setIsLoadingPreviewAudio(false);
+    }
+  };
+
+  const handleExportVideo = async () => {
+    if (selectedAyahs.length === 0) return;
+    stopAudioPreview();
+    setExportError(null);
+    setIsExporting(true);
+    setExportProgress({
+      stage: 'fetching',
+      percent: 1,
+      message: 'Starting export...',
+    });
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const result = await exportQuranReel(
+        selectedAyahs,
+        reciterId,
+        renderOptions,
+        (prog) => setExportProgress(prog),
+        controller.signal
+      );
+
+      if (exportedUrl) URL.revokeObjectURL(exportedUrl);
+      const url = URL.createObjectURL(result.blob);
+      setExportedUrl(url);
+      setExportedMeta(result);
+      setPreviewDurationSec(result.durationSec);
+
+      // Automatically trigger download
+      const safeName = surahEnglishName.replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
+      const fileName = `quran-${safeName}-${clampedStart}-${clampedEnd}.${result.extension}`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      if (!(err instanceof Error && err.message === 'Export cancelled.')) {
+        setExportError(
+          err instanceof Error ? err.message : 'Failed to export video clip.'
+        );
+      }
+    } finally {
+      setIsExporting(false);
+      abortControllerRef.current = null;
+    }
+  };
+
+  const durationTone =
+    estimatedDurationSec >= 30 && estimatedDurationSec <= 95
+      ? 'duration-pill-ideal'
+      : estimatedDurationSec > 95
+        ? 'duration-pill-long'
+        : 'duration-pill-short';
+
+  return (
+    <section className="reel-studio" aria-label="Quran Social Media Reel Studio">
+      {/* Studio Header */}
+      <div className="reel-studio-header">
+        <div>
+          <div className="reel-eyebrow">
+            <Clapperboard size={13} />
+            <span>Quran Reel Studio · 9:16 Social Clip Generator</span>
+          </div>
+          <h1 className="section-heading">Create Synced Quran Reels & Status Clips</h1>
+          <p className="section-subheading">
+            Pick a Surah passage, choose any of our 16 reciters and background art, preview live,
+            and export a ready-to-share MP4 video for WhatsApp Status, Instagram Reels, TikTok, or
+            Shorts.
+          </p>
+        </div>
+      </div>
+
+      {/* Curated Viral Passage Presets */}
+      <div className="reel-presets-bar">
+        <span className="reel-presets-label">
+          <Sparkles size={13} /> Quick Presets:
+        </span>
+        {VIRAL_PASSAGE_PRESETS.map((preset) => {
+          const isSelected =
+            surahNumber === preset.surahNumber &&
+            clampedStart === preset.startAyah &&
+            clampedEnd === preset.endAyah;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={`reel-preset-chip ${isSelected ? 'reel-preset-chip-active' : ''}`}
+              onClick={() => handleApplyPreset(preset.id)}
+            >
+              <span>{preset.label}</span>
+              <span className="reel-preset-ref">{preset.subtitle}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Split Studio */}
+      <div className="reel-studio-grid">
+        {/* Left: Controls Panel */}
+        <div className="reel-controls-card">
+          {/* 1. Passage Selector */}
+          <div className="reel-field-group">
+            <h2 className="reel-group-title">1. Quran Passage</h2>
+
+            <div className="reel-field">
+              <span className="dash-editor-label">Surah</span>
+              <Select
+                value={String(surahNumber)}
+                onValueChange={(val) => {
+                  const num = Number(val);
+                  const found = surahs.find((s) => s.number === num);
+                  setSurahNumber(num);
+                  setStartAyah(1);
+                  setEndAyah(Math.min(found?.numberOfAyahs ?? 5, 5));
+                }}
+              >
+                <SelectTrigger className="w-full" aria-label="Select Surah for clip">
+                  <SelectValue placeholder="Choose Surah" />
+                </SelectTrigger>
+                <SelectContent>
+                  {surahs.map((s) => (
+                    <SelectItem key={s.number} value={String(s.number)}>
+                      {String(s.number).padStart(3, '0')} · {s.englishName} ({s.numberOfAyahs}{' '}
+                      Ayahs)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="reel-ayah-range-row">
+              <div className="reel-field">
+                <label className="dash-editor-label" htmlFor="reel-start-ayah">
+                  Start Ayah
+                </label>
+                <Input
+                  id="reel-start-ayah"
+                  type="number"
+                  min={1}
+                  max={maxAyahInSurah}
+                  value={startAyah}
+                  onChange={(e) => {
+                    const next = Math.max(1, Math.min(maxAyahInSurah, Number(e.target.value) || 1));
+                    setStartAyah(next);
+                    if (endAyah < next) setEndAyah(next);
+                  }}
+                />
+              </div>
+
+              <div className="reel-field">
+                <label className="dash-editor-label" htmlFor="reel-end-ayah">
+                  End Ayah (max {MAX_CLIP_AYAHS})
+                </label>
+                <Input
+                  id="reel-end-ayah"
+                  type="number"
+                  min={clampedStart}
+                  max={Math.min(maxAyahInSurah, clampedStart + MAX_CLIP_AYAHS - 1)}
+                  value={endAyah}
+                  onChange={(e) => {
+                    const next = Math.max(
+                      clampedStart,
+                      Math.min(
+                        maxAyahInSurah,
+                        Math.min(clampedStart + MAX_CLIP_AYAHS - 1, Number(e.target.value) || clampedStart)
+                      )
+                    );
+                    setEndAyah(next);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className={`duration-pill ${durationTone}`}>
+              <Clock size={13} />
+              <span>
+                {previewDurationSec !== null ? 'Exact duration: ' : 'Est. duration: '}
+                <strong>{formatTime(estimatedDurationSec)}</strong> · {selectedAyahs.length}{' '}
+                {selectedAyahs.length === 1 ? 'ayah' : 'ayahs'}
+                {estimatedDurationSec >= 30 && estimatedDurationSec <= 95
+                  ? ' (Ideal 0:30–1:30 Reels length)'
+                  : estimatedDurationSec > 95
+                    ? ' (Longer than 1:30 — consider fewer ayahs)'
+                    : ' (Short clip — add ayahs for 1:00–1:30)'}
+              </span>
+            </div>
+          </div>
+
+          {/* 2. Reciter Selector */}
+          <div className="reel-field-group">
+            <h2 className="reel-group-title">2. Reciter Voice</h2>
+            <Select value={reciterId} onValueChange={setReciterId}>
+              <SelectTrigger className="w-full" aria-label="Select Reciter for clip">
+                <SelectValue placeholder="Choose Reciter" />
+              </SelectTrigger>
+              <SelectContent>
+                {FEATURED_RECITERS.map((r) => (
+                  <SelectItem key={r.identifier} value={r.identifier}>
+                    {r.englishName} — {r.arabicName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* 3. Background Art */}
+          <div className="reel-field-group">
+            <div className="reel-group-header">
+              <h2 className="reel-group-title">3. Background Art</h2>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImagePlus size={14} />
+                <span>Upload Image</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={handleCustomImageUpload}
+              />
+            </div>
+
+            <div className="theme-swatches-grid">
+              {REEL_THEMES.map((t) => {
+                const selected = themeId === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`theme-swatch ${selected ? 'theme-swatch-active' : ''}`}
+                    onClick={() => {
+                      if (t.id === 'custom-image' && !customImage) {
+                        fileInputRef.current?.click();
+                      } else {
+                        setThemeId(t.id);
+                      }
+                    }}
+                  >
+                    <span
+                      className="theme-swatch-preview"
+                      style={{ background: t.previewGradient }}
+                    >
+                      {t.id === 'custom-image' && <Upload size={14} color="#fff" />}
+                    </span>
+                    <span className="theme-swatch-name">{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {themeId === 'custom-image' && customImage && (
+              <div className="scrim-control-row">
+                <span className="dash-editor-label">
+                  Background Darkness ({Math.round(scrimOpacity * 100)}%) · {customImageName}
+                </span>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={0.85}
+                  step={0.05}
+                  value={scrimOpacity}
+                  onChange={(e) => setScrimOpacity(Number(e.target.value))}
+                  className="w-full accent-[#1c4e4f]"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 4. Format & Overlays */}
+          <div className="reel-field-group">
+            <h2 className="reel-group-title">4. Aspect Ratio & Overlays</h2>
+
+            <div className="filter-tabs" role="tablist" aria-label="Video Aspect Ratio">
+              {(
+                [
+                  ['9:16', '9:16 Reels / Status'],
+                  ['1:1', '1:1 Square'],
+                  ['16:9', '16:9 YouTube'],
+                ] as Array<[ReelAspectRatio, string]>
+              ).map(([ratio, label]) => (
+                <button
+                  key={ratio}
+                  type="button"
+                  role="tab"
+                  aria-selected={aspectRatio === ratio}
+                  className={`filter-tab ${aspectRatio === ratio ? 'filter-tab-active' : ''}`}
+                  onClick={() => setAspectRatio(ratio)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="reel-toggles-row">
+              <button
+                type="button"
+                className={`btn-sm ${showTranslation ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setShowTranslation((v) => !v)}
+              >
+                English Translation
+              </button>
+              <button
+                type="button"
+                className={`btn-sm ${showTransliteration ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setShowTransliteration((v) => !v)}
+              >
+                Transliteration
+              </button>
+              <button
+                type="button"
+                className={`btn-sm ${showReciterCredit ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setShowReciterCredit((v) => !v)}
+              >
+                Reciter Credit
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Live Preview Stage & Export Actions */}
+        <div className="reel-preview-col">
+          <div className="reel-preview-card">
+            <div
+              className={`reel-canvas-frame reel-aspect-${aspectRatio.replace(':', '-')}`}
+            >
+              {isLoadingText ? (
+                <div className="mushaf-loading">
+                  <div className="spinner" />
+                  <span>Loading verses...</span>
+                </div>
+              ) : (
+                <canvas ref={previewCanvasRef} className="reel-preview-canvas" />
+              )}
+            </div>
+
+            {textError && (
+              <div className="inline-alert" role="alert">
+                <AlertCircle size={15} />
+                <span>{textError}</span>
+              </div>
+            )}
+
+            {exportError && (
+              <div className="inline-alert" role="alert">
+                <AlertCircle size={15} />
+                <span>{exportError}</span>
+              </div>
+            )}
+
+            {/* Preview & Export Action Buttons */}
+            <div className="reel-export-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={isLoadingText || isLoadingPreviewAudio || isExporting}
+                onClick={() => void handleToggleAudioPreview()}
+              >
+                {isLoadingPreviewAudio ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : isPlayingPreview ? (
+                  <Square size={15} fill="currentColor" />
+                ) : (
+                  <Play size={15} fill="currentColor" />
+                )}
+                <span>
+                  {isLoadingPreviewAudio
+                    ? 'Loading Audio...'
+                    : isPlayingPreview
+                      ? 'Stop Preview'
+                      : 'Preview with Audio'}
+                </span>
+              </button>
+
+              {isExporting ? (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => abortControllerRef.current?.abort()}
+                >
+                  <X size={15} />
+                  <span>Cancel Export</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-continue"
+                  disabled={isLoadingText || selectedAyahs.length === 0}
+                  onClick={() => void handleExportVideo()}
+                >
+                  <Download size={18} />
+                  <span>Export Video (.mp4)</span>
+                </button>
+              )}
+            </div>
+
+            {/* Live Export Progress */}
+            {isExporting && exportProgress && (
+              <div className="reel-export-progress">
+                <div className="hero-progress-labels">
+                  <span>{exportProgress.message}</span>
+                  <span>{exportProgress.percent}%</span>
+                </div>
+                <div className="progress-track">
+                  <div
+                    className="progress-fill progress-fill-emerald"
+                    style={{ width: `${exportProgress.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Exported Video Result Box */}
+            {exportedUrl && exportedMeta && !isExporting && (
+              <div className="reel-exported-box">
+                <div className="reel-exported-top">
+                  <span className="completed-pill">
+                    <CheckCircle2 size={13} /> Clip Ready (
+                    {(exportedMeta.blob.size / (1024 * 1024)).toFixed(1)} MB ·{' '}
+                    {formatTime(exportedMeta.durationSec)} · .{exportedMeta.extension.toUpperCase()})
+                  </span>
+                  <a
+                    href={exportedUrl}
+                    download={`quran-${surahEnglishName.toLowerCase()}-${clampedStart}-${clampedEnd}.${exportedMeta.extension}`}
+                    className="btn-primary btn-sm"
+                  >
+                    <Download size={14} />
+                    <span>Download Again</span>
+                  </a>
+                </div>
+                <video
+                  src={exportedUrl}
+                  controls
+                  playsInline
+                  className="reel-result-video"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

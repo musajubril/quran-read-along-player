@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  Clapperboard,
   Flame,
   Moon,
   Pencil,
@@ -49,6 +50,7 @@ interface DashboardViewProps {
   quranProgress: QuranReadingProgress | null;
   onContinueQuran: () => void;
   onBrowseQuran: () => void;
+  onOpenReelStudio: () => void;
   onStartNightSunnah: (startItemId?: NightSunnahId) => void;
   onToggleNightItem: (itemId: NightSunnahId) => void;
   onUpdateProfile: (patch: Partial<DashboardProfile>) => void;
@@ -68,6 +70,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   quranProgress,
   onContinueQuran,
   onBrowseQuran,
+  onOpenReelStudio,
   onStartNightSunnah,
   onToggleNightItem,
   onUpdateProfile,
@@ -199,9 +202,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <Moon size={16} />
             <span>Night Sunnah ({completedRequiredNightCount}/{requiredNightIds.length})</span>
           </button>
+          <button type="button" className="btn-secondary" onClick={onOpenReelStudio}>
+            <Clapperboard size={16} />
+            <span>Create Reel Clip</span>
+          </button>
           <button type="button" className="btn-secondary" onClick={onBrowseQuran}>
             <BookOpen size={16} />
-            <span>Browse 114 Surahs</span>
+            <span>Browse Surahs</span>
           </button>
         </div>
       </section>

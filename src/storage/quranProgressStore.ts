@@ -16,7 +16,9 @@ const VALID_FONT_SIZES = new Set(['sm', 'md', 'lg', 'xl']);
 export function loadSavedAppMode(): AppMode | null {
   try {
     const raw = localStorage.getItem(APP_MODE_KEY);
-    if (raw === 'dashboard' || raw === 'quran' || raw === 'local') return raw;
+    if (raw === 'dashboard' || raw === 'quran' || raw === 'reels' || raw === 'local') {
+      return raw;
+    }
     return null;
   } catch {
     return null;

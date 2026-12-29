@@ -61,8 +61,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only cache same-origin app shell assets; never intercept blob: video URLs or third-party MP3 streams
+  // Only cache same-origin app shell assets; never intercept /api/* proxies, blob: video URLs, or third-party MP3 streams
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(
