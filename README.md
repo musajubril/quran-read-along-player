@@ -5,8 +5,9 @@
 
 A **distraction-free Quran read-along player** built for Quran students and educators—combining two complete reading experiences in one lightweight PWA:
 
-1. **Built-In Quran & Reciters Mode *(Instant — No Downloads Required)*:** Browse all **114 Surahs** in crisp **Arabic Uthmani script** with toggleable **Latin Transliteration** and **Sahih International English Translation**, pick from **16 renowned reciters**, and read along with live ayah-by-ayah audio highlighting, auto-scroll, A-B ayah looping, and automatic progress resume.
-2. **Local Videos Mode *(100% Offline — Zero Hosting Cost)*:** Play locally stored audio-visual Quran `.mp4` read-along videos directly from your PC drive via the **File System Access API** and **IndexedDB** with zero cloud uploads, one-click folder unlock, and a 3-second rewind buffer on resume.
+1. **Personal Dashboard, Hasanat Engine & Night Sunnah Routine:** Track authentic daily/weekly/monthly/all-time **Hasanat** (10 per Arabic letter recited, diacritics excluded), **Daily Reading Streak**, a **30-Day Consistency & Missed-Days Calendar**, and a guided **Before-Sleep Sunnah Verses** reader (Ayatul Kursi, Last 2 of Al-Baqarah, Three Quls with 3× repeat tracking, Al-Mulk, and As-Sajdah) with its own **Night Sunnah Streak**.
+2. **Built-In Quran & Reciters Mode *(Instant — No Downloads Required)*:** Browse all **114 Surahs** in crisp **Arabic Uthmani script** with toggleable **Latin Transliteration** and **Sahih International English Translation**, pick from **16 renowned reciters**, and read along with live ayah-by-ayah audio highlighting, auto-scroll, A-B ayah looping, and automatic progress resume.
+3. **Local Videos Mode *(100% Offline — Zero Hosting Cost)*:** Play locally stored audio-visual Quran `.mp4` read-along videos directly from your PC drive via the **File System Access API** and **IndexedDB** with zero cloud uploads, one-click folder unlock, and a 3-second rewind buffer on resume.
 
 ---
 

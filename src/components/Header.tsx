@@ -5,14 +5,18 @@ import {
   Film,
   FolderOpen,
   Keyboard,
+  LayoutDashboard,
   ListVideo,
+  Sparkles,
   WifiOff,
 } from 'lucide-react';
 import type { AppMode } from '../types/quran';
+import { formatHasanatCompact } from '../utils/hasanat';
 
 interface HeaderProps {
   mode: AppMode;
   onModeChange: (mode: AppMode) => void;
+  todayHasanat: number;
   folderName: string | null;
   trackCount: number;
   completedCount: number;
@@ -27,6 +31,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   mode,
   onModeChange,
+  todayHasanat,
   folderName,
   trackCount,
   completedCount,
@@ -47,15 +52,26 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="brand-text">
             <span className="brand-title">Quran Read-Along</span>
             <span className="brand-subtitle">
-              {mode === 'quran'
-                ? 'Synced Text & Reciter Audio'
-                : 'Local Offline Video Player'}
+              {mode === 'dashboard'
+                ? 'Hasanat · Streaks · Night Sunnah'
+                : mode === 'quran'
+                  ? 'Synced Text & Reciter Audio'
+                  : 'Local Offline Video Player'}
             </span>
           </span>
         </button>
 
         {/* Primary Mode Switcher */}
         <nav className="mode-switcher" aria-label="Player Mode">
+          <button
+            type="button"
+            className={`mode-tab ${mode === 'dashboard' ? 'mode-tab-active' : ''}`}
+            onClick={() => onModeChange('dashboard')}
+            aria-pressed={mode === 'dashboard'}
+          >
+            <LayoutDashboard size={15} />
+            <span>Dashboard</span>
+          </button>
           <button
             type="button"
             className={`mode-tab ${mode === 'quran' ? 'mode-tab-active' : ''}`}
@@ -77,6 +93,16 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="header-hasanat-chip"
+            onClick={() => onModeChange('dashboard')}
+            title="Today's Hasanat (10 per Arabic letter recited)"
+          >
+            <Sparkles size={13} />
+            <span>{formatHasanatCompact(todayHasanat)} today</span>
+          </button>
+
           {mode === 'local' && (
             <span
               className="offline-badge"

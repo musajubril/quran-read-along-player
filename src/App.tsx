@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContinueReadingHero } from './components/ContinueReadingHero';
+import { DashboardView } from './components/DashboardView';
 import { FolderConnectCard } from './components/FolderConnectCard';
 import { Header } from './components/Header';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { NightSunnahReader } from './components/NightSunnahReader';
 import { PlaylistDrawer } from './components/PlaylistDrawer';
 import { QuranContinueHero } from './components/QuranContinueHero';
 import { QuranReadAlongPlayer } from './components/QuranReadAlongPlayer';
@@ -10,9 +12,19 @@ import { QuranSurahBrowser } from './components/QuranSurahBrowser';
 import { QuranSurahDrawer } from './components/QuranSurahDrawer';
 import { ReadAlongPlayer } from './components/ReadAlongPlayer';
 import { SurahLibraryGrid } from './components/SurahLibraryGrid';
+import { type NightSunnahId } from './data/nightSunnah';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { DEFAULT_RECITER_ID, fetchSurahList } from './services/quranApi';
+import {
+  computeDashboardMetrics,
+  creditReadingActivity,
+  loadDashboardState,
+  toggleNightSunnahItem,
+  updateDashboardProfile,
+  type DashboardProfile,
+  type DashboardState,
+} from './storage/dashboardStore';
 import {
   clearReadingProgress,
   getResumeTimestamp,
@@ -47,8 +59,19 @@ export const App: React.FC = () => {
   const library = useMediaLibrary();
   const pwa = usePwaInstall();
 
-  // Mode switcher: Built-In Quran Read-Along (default) vs Local Video Folder
-  const [mode, setMode] = useState<AppMode>(() => loadSavedAppMode() ?? 'quran');
+  // Mode switcher: Dashboard | Quran & Reciters | Local Videos
+  const [mode, setMode] = useState<AppMode>(() => loadSavedAppMode() ?? 'dashboard');
+
+  // --- Dashboard, Hasanat & Night Sunnah State ---
+  const [dashboardState, setDashboardState] = useState<DashboardState>(() =>
+    loadDashboardState()
+  );
+  const [activeNightSunnahId, setActiveNightSunnahId] = useState<NightSunnahId | null>(null);
+
+  const dashboardMetrics = useMemo(
+    () => computeDashboardMetrics(dashboardState),
+    [dashboardState]
+  );
 
   // --- Built-In Quran Mode State ---
   const [surahs, setSurahs] = useState<SurahSummary[]>([]);
@@ -130,8 +153,42 @@ export const App: React.FC = () => {
   const handleModeChange = useCallback((nextMode: AppMode) => {
     setMode(nextMode);
     saveAppMode(nextMode);
+    setActiveNightSunnahId(null);
     setPlaylistOpen(false);
     setBannerNotice(null);
+  }, []);
+
+  // =========================================================================
+  // Dashboard, Hasanat & Night Sunnah Handlers
+  // =========================================================================
+
+  const handleCreditAyahLetters = useCallback((letters: number) => {
+    setDashboardState((prev) => creditReadingActivity(prev, letters, 1));
+  }, []);
+
+  const handleUpdateProfile = useCallback((patch: Partial<DashboardProfile>) => {
+    setDashboardState((prev) => updateDashboardProfile(prev, patch));
+  }, []);
+
+  const handleToggleNightItem = useCallback((itemId: NightSunnahId) => {
+    setDashboardState((prev) =>
+      toggleNightSunnahItem(prev, itemId, { creditEstimatedHasanat: true })
+    );
+  }, []);
+
+  const handleNightItemAudioProgress = useCallback(
+    (itemId: NightSunnahId, incrementRepeat: boolean) => {
+      setDashboardState((prev) =>
+        toggleNightSunnahItem(prev, itemId, { incrementRepeat })
+      );
+    },
+    []
+  );
+
+  const handleStartNightSunnah = useCallback((startItemId?: NightSunnahId) => {
+    setMode('dashboard');
+    saveAppMode('dashboard');
+    setActiveNightSunnahId(startItemId ?? 'ayatul-kursi');
   }, []);
 
   // =========================================================================
@@ -199,6 +256,9 @@ export const App: React.FC = () => {
   const openSurah = useCallback(
     (surahNumber: number, ayahNumber: number, autoPlay: boolean) => {
       setBannerNotice(null);
+      setActiveNightSunnahId(null);
+      setMode('quran');
+      saveAppMode('quran');
       setActiveSurahNumber(surahNumber);
       setQuranInitialAyah(ayahNumber);
       setQuranAutoPlay(autoPlay);
@@ -211,7 +271,8 @@ export const App: React.FC = () => {
     (surah: SurahSummary) => {
       const isDone = quranCompletedSurahs.includes(surah.number);
       const saved = surahProgressMap[surah.number];
-      const startAyah = !isDone && saved && saved.ayahNumberInSurah > 1 ? saved.ayahNumberInSurah : 1;
+      const startAyah =
+        !isDone && saved && saved.ayahNumberInSurah > 1 ? saved.ayahNumberInSurah : 1;
       openSurah(surah.number, startAyah, true);
     },
     [quranCompletedSurahs, surahProgressMap, openSurah]
@@ -252,7 +313,13 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
+    [
+      selectedReciterId,
+      quranPlaybackRate,
+      showTransliteration,
+      showTranslation,
+      arabicFontSize,
+    ]
   );
 
   const handleSurahCompleted = useCallback(
@@ -285,7 +352,14 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [surahs, selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
+    [
+      surahs,
+      selectedReciterId,
+      quranPlaybackRate,
+      showTransliteration,
+      showTranslation,
+      arabicFontSize,
+    ]
   );
 
   const handleToggleSurahCompleted = useCallback(
@@ -317,7 +391,14 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [surahs, selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
+    [
+      surahs,
+      selectedReciterId,
+      quranPlaybackRate,
+      showTransliteration,
+      showTranslation,
+      arabicFontSize,
+    ]
   );
 
   const handleResetQuranProgress = useCallback(() => {
@@ -559,6 +640,7 @@ export const App: React.FC = () => {
       <Header
         mode={mode}
         onModeChange={handleModeChange}
+        todayHasanat={dashboardMetrics.todayHasanat}
         folderName={library.folderName}
         trackCount={library.tracks.length}
         completedCount={completedInLibraryCount}
@@ -568,11 +650,9 @@ export const App: React.FC = () => {
         onTogglePlaylist={() => setPlaylistOpen(true)}
         onToggleShortcuts={() => setShortcutsOpen(true)}
         onGoHome={() => {
-          if (mode === 'quran') {
-            setActiveSurahNumber(null);
-          } else {
-            setActiveTrackFileName(null);
-          }
+          setActiveNightSunnahId(null);
+          setActiveSurahNumber(null);
+          setActiveTrackFileName(null);
         }}
       />
 
@@ -583,7 +663,38 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {mode === 'quran' ? (
+        {mode === 'dashboard' ? (
+          activeNightSunnahId ? (
+            <NightSunnahReader
+              initialItemId={activeNightSunnahId}
+              completedIds={dashboardMetrics.todayLog.nightSunnahCompletedIds}
+              repeatsById={dashboardMetrics.todayLog.nightSunnahRepeats}
+              reciterId={selectedReciterId}
+              playbackRate={quranPlaybackRate}
+              showTransliteration={showTransliteration}
+              showTranslation={showTranslation}
+              arabicFontSize={arabicFontSize}
+              onReciterChange={handleSelectReciter}
+              onPlaybackRateChange={handleQuranRateChange}
+              onToggleTransliteration={handleToggleTransliteration}
+              onToggleTranslation={handleToggleTranslation}
+              onAyahCompleted={handleCreditAyahLetters}
+              onNightItemProgress={handleNightItemAudioProgress}
+              onBackDashboard={() => setActiveNightSunnahId(null)}
+            />
+          ) : (
+            <DashboardView
+              profile={dashboardState.profile}
+              metrics={dashboardMetrics}
+              quranProgress={quranProgress}
+              onContinueQuran={handleContinueQuran}
+              onBrowseQuran={() => handleModeChange('quran')}
+              onStartNightSunnah={handleStartNightSunnah}
+              onToggleNightItem={handleToggleNightItem}
+              onUpdateProfile={handleUpdateProfile}
+            />
+          )
+        ) : mode === 'quran' ? (
           activeSurahNumber !== null ? (
             <QuranReadAlongPlayer
               surahNumber={activeSurahNumber}
@@ -602,6 +713,7 @@ export const App: React.FC = () => {
               onToggleTranslation={handleToggleTranslation}
               onFontSizeChange={handleFontSizeChange}
               onSaveAyahProgress={handleSaveQuranAyahProgress}
+              onAyahRecited={handleCreditAyahLetters}
               onSurahCompleted={handleSurahCompleted}
               onNavigateSurah={(nextNum, autoPlay) => openSurah(nextNum, 1, autoPlay)}
               onToggleSurahDrawer={() => setPlaylistOpen(true)}
@@ -711,25 +823,15 @@ export const App: React.FC = () => {
       <footer className="app-footer">
         <span>
           Quran Read-Along Player ·{' '}
-          {mode === 'quran'
-            ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
-            : '100% Offline Local Video Mode · Auto-Save Active'}
+          {mode === 'dashboard'
+            ? 'Hasanat Tracker · Streaks · Before-Sleep Sunnah Verses'
+            : mode === 'quran'
+              ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
+              : '100% Offline Local Video Mode · Auto-Save Active'}
         </span>
       </footer>
 
-      {mode === 'quran' ? (
-        <QuranSurahDrawer
-          open={playlistOpen}
-          surahs={surahs}
-          activeSurahNumber={activeSurahNumber}
-          bookmarkedSurahNumber={quranProgress?.surahNumber ?? null}
-          completedSurahs={quranCompletedSurahs}
-          surahProgressMap={surahProgressMap}
-          onClose={() => setPlaylistOpen(false)}
-          onSelectSurah={handleSelectSurah}
-          onToggleCompleted={handleToggleSurahCompleted}
-        />
-      ) : (
+      {mode === 'local' ? (
         <PlaylistDrawer
           open={playlistOpen}
           tracks={library.tracks}
@@ -744,11 +846,23 @@ export const App: React.FC = () => {
           onRefreshLibrary={() => void library.refreshLibrary()}
           onChangeFolder={() => void handleChangeFolder()}
         />
+      ) : (
+        <QuranSurahDrawer
+          open={playlistOpen}
+          surahs={surahs}
+          activeSurahNumber={activeSurahNumber}
+          bookmarkedSurahNumber={quranProgress?.surahNumber ?? null}
+          completedSurahs={quranCompletedSurahs}
+          surahProgressMap={surahProgressMap}
+          onClose={() => setPlaylistOpen(false)}
+          onSelectSurah={handleSelectSurah}
+          onToggleCompleted={handleToggleSurahCompleted}
+        />
       )}
 
       <KeyboardShortcutsModal
         open={shortcutsOpen}
-        mode={mode}
+        mode={mode === 'local' ? 'local' : 'quran'}
         onClose={() => setShortcutsOpen(false)}
       />
     </div>

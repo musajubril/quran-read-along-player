@@ -17,6 +17,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  Sparkles,
   Sun,
   Type,
   Volume2,
@@ -44,6 +45,7 @@ import type {
   SurahDetail,
 } from '../types/quran';
 import { formatTime } from '../utils/format';
+import { countArabicLetters, formatHasanat, HASANAT_PER_LETTER } from '../utils/hasanat';
 
 interface QuranReadAlongPlayerProps {
   surahNumber: number;
@@ -68,6 +70,7 @@ interface QuranReadAlongPlayerProps {
     ayahNumberInSurah: number,
     totalAyahs: number
   ) => void;
+  onAyahRecited: (letters: number) => void;
   onSurahCompleted: (surahNumber: number) => void;
   onNavigateSurah: (nextSurahNumber: number, autoPlay: boolean) => void;
   onToggleSurahDrawer: () => void;
@@ -99,6 +102,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   onToggleTranslation,
   onFontSizeChange,
   onSaveAyahProgress,
+  onAyahRecited,
   onSurahCompleted,
   onNavigateSurah,
   onToggleSurahDrawer,
@@ -130,6 +134,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     active: false,
   });
   const [toast, setToast] = useState<string | null>(null);
+  const [sessionHasanat, setSessionHasanat] = useState<number>(0);
 
   const shouldPlayNextLoadRef = useRef<boolean>(autoPlayOnLoad);
   const usedFallbackRef = useRef<boolean>(false);
@@ -380,6 +385,16 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     const currentDetail = detailRef.current;
     if (!currentDetail) return;
     const currentAyahNum = activeAyahIndex + 1;
+    const finishedAyah = currentDetail.ayahs[activeAyahIndex];
+
+    // Credit authentic Arabic letter Hasanat (10 per letter) for the completed Ayah
+    if (finishedAyah) {
+      const letters = countArabicLetters(finishedAyah.arabicText);
+      if (letters > 0) {
+        onAyahRecited(letters);
+        setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
+      }
+    }
 
     // Enforce A-B Ayah Loop (supports both single-ayah and multi-ayah ranges!)
     if (
@@ -648,6 +663,15 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         </div>
 
         <div className="player-topbar-right">
+          {sessionHasanat > 0 && (
+            <span
+              className="night-hasanat-pill"
+              title="Hasanat earned in this reading session (10 per Arabic letter)"
+            >
+              <Sparkles size={12} />
+              <span>+{formatHasanat(sessionHasanat)}</span>
+            </span>
+          )}
           {wakeLock.active && (
             <span
               className="status-pill status-pill-awake"

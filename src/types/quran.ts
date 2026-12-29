@@ -1,6 +1,6 @@
 import type { PlaybackSpeed } from './index';
 
-export type AppMode = 'quran' | 'local';
+export type AppMode = 'dashboard' | 'quran' | 'local';
 
 export interface SurahSummary {
   number: number;

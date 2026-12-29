@@ -2156,3 +2156,716 @@ code {
     font-size: 2.25rem;
   }
 }
+
+/* ==========================================================================
+   Phase A — Personal Dashboard, Hasanat Tracker, Streaks & Night Sunnah
+   ========================================================================== */
+
+.header-hasanat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  border: 1px solid rgba(194, 143, 58, 0.35);
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.header-hasanat-chip:hover {
+  background: #f4e4c1;
+  transform: translateY(-1px);
+}
+
+.dashboard-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Greeting Card */
+.dash-greeting-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #ffffff 0%, #fcf8ef 65%, #f3f9f6 100%);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-md);
+}
+
+.dash-greeting-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.dash-hijri-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dash-hijri-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--teal-800);
+  background: var(--teal-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.dash-night-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #2f3b72;
+  background: #eaeefe;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.dash-greeting-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash-greeting-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+  color: var(--teal-900);
+  letter-spacing: -0.01em;
+}
+
+.dash-greeting-sub {
+  margin: 0;
+  font-size: 0.93rem;
+  color: var(--text-secondary);
+}
+
+.dash-greeting-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dash-profile-editor {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+
+.dash-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dash-editor-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dash-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Hasanat Stats Grid */
+.dash-section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.dash-hadith-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.hasanat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.stat-card-featured {
+  background: linear-gradient(135deg, #ffffff 0%, #f1faf5 100%);
+  border-color: #c7e2d3;
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stat-icon-emerald {
+  color: var(--emerald-600);
+}
+
+.stat-icon-teal {
+  color: var(--teal-700);
+}
+
+.stat-icon-gold {
+  color: var(--gold-600);
+}
+
+.stat-value {
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--teal-900);
+  line-height: 1.15;
+}
+
+.stat-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.stat-goal-block {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-goal-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--emerald-600);
+}
+
+.hasanat-footnote {
+  margin: 10px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* Streaks & 30-Day Consistency Layout */
+.streaks-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.streak-cards-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.streak-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.streak-card-night {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f7fe 100%);
+  border-color: #d8dff6;
+}
+
+.streak-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.streak-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.streak-icon-flame {
+  background: #fdeee4;
+  color: #c75b1e;
+}
+
+.streak-icon-moon {
+  background: #e9edfc;
+  color: #344489;
+}
+
+.streak-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.streak-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.streak-numbers-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.streak-big-num {
+  font-family: var(--font-serif);
+  font-size: 2.15rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.streak-unit {
+  margin-left: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.streak-best-pill {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* 30-Day Consistency Calendar */
+.consistency-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.consistency-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.missed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--rust-600);
+  background: var(--rust-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.calendar-30-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cal-cell {
+  position: relative;
+  border-radius: 10px;
+  padding: 8px 4px;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface-warm);
+}
+
+.cal-cell-completed {
+  background: var(--emerald-100);
+  border-color: #a9d9be;
+}
+
+.cal-cell-missed {
+  background: var(--rust-100);
+  border-color: #ecc0b0;
+}
+
+.cal-cell-today-pending {
+  background: #fffdf5;
+  border: 1.5px dashed var(--gold-500);
+}
+
+.cal-cell-before-start {
+  opacity: 0.55;
+}
+
+.cal-day-num {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.cal-mini-hasanat {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--emerald-600);
+}
+
+.cal-missed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--rust-600);
+}
+
+.cal-night-star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  color: #344489;
+}
+
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.swatch-done {
+  background: var(--emerald-100);
+  border: 1px solid #8ecba9;
+}
+
+.swatch-missed {
+  background: var(--rust-100);
+  border: 1px solid #e2a590;
+}
+
+.swatch-today {
+  background: #fffdf5;
+  border: 1.5px dashed var(--gold-500);
+}
+
+.legend-moon-icon {
+  color: #344489;
+}
+
+/* Night Sunnah Routine Section */
+.night-sunnah-section {
+  background: linear-gradient(180deg, #ffffff 0%, #f7f8fd 100%);
+  border: 1px solid #dce2f4;
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.night-sunnah-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.night-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #344489;
+  background: #e9edfc;
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.night-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.night-sunnah-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+.night-item-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.night-item-card:hover {
+  border-color: #b7c3eb;
+  box-shadow: var(--shadow-sm);
+}
+
+.night-item-done {
+  background: #f3fbf6;
+  border-color: #b5dec7;
+}
+
+.night-item-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.night-item-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.night-item-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.night-item-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.night-item-arabic {
+  font-family: var(--font-arabic);
+  font-size: 1.05rem;
+  color: var(--teal-800);
+}
+
+.night-item-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.night-hasanat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.night-repeat-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #344489;
+  background: #e9edfc;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.night-optional-pill {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-subtle);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.night-item-virtue {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.night-read-btn {
+  flex-shrink: 0;
+}
+
+/* Night Sunnah Reader Stepper */
+.night-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #344489;
+  background: #e9edfc;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.night-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  background: #f7f8fd;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.night-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.night-step-active {
+  background: var(--teal-800);
+  border-color: var(--teal-800);
+  color: #fff;
+}
+
+.night-step-done:not(.night-step-active) {
+  background: var(--emerald-100);
+  border-color: #a9d9be;
+  color: var(--emerald-600);
+}
+
+.night-banner-virtue {
+  margin: 10px auto 0;
+  max-width: 560px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .hasanat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .streaks-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .calendar-30-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .hasanat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .night-sunnah-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-hasanat-chip {
+    display: none;
+  }
+}
