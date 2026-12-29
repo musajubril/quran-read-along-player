@@ -109,6 +109,16 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   const shouldAutoPlayRef = useRef(false);
   const usedFallbackRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
+  const playbackRateRef = useRef<PlaybackSpeed>(playbackRate);
+  playbackRateRef.current = playbackRate;
+
+  const applyPlaybackSettings = useCallback((audio: HTMLAudioElement, rate: PlaybackSpeed) => {
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
+    audio.preservesPitch = true;
+    audio.mozPreservesPitch = true;
+    audio.webkitPreservesPitch = true;
+  }, []);
 
   const wakeLock = useWakeLock(isPlaying);
 
@@ -166,33 +176,33 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   const currentRepeatsDone = repeatsById[activeItem.id] ?? 0;
   const isItemDone = completedIds.includes(activeItem.id);
 
-  // Sync audio source
+  // Sync audio source (preserve selected speed across every ayah transition)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
     usedFallbackRef.current = false;
     setAyahTime(0);
     setAyahDuration(0);
+    const rate = playbackRateRef.current;
+    audio.defaultPlaybackRate = rate;
     audio.src = activeAyah.audioUrl;
-    audio.playbackRate = playbackRate;
-    audio.preservesPitch = true;
-    audio.mozPreservesPitch = true;
-    audio.webkitPreservesPitch = true;
     audio.load();
+    applyPlaybackSettings(audio, rate);
 
     if (shouldAutoPlayRef.current) {
-      void audio.play().catch(() => setIsPlaying(false));
+      void audio
+        .play()
+        .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+        .catch(() => setIsPlaying(false));
     }
-  }, [activeAyah, playbackRate]);
+  }, [activeAyah, applyPlaybackSettings]);
 
+  // Apply playback speed immediately when changed mid-ayah (without restarting)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.playbackRate = playbackRate;
-    audio.preservesPitch = true;
-    audio.mozPreservesPitch = true;
-    audio.webkitPreservesPitch = true;
-  }, [playbackRate]);
+    applyPlaybackSettings(audio, playbackRate);
+  }, [playbackRate, applyPlaybackSettings]);
 
   useEffect(() => {
     if (!activeAyah) return;
@@ -295,8 +305,20 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
       <audio
         ref={audioRef}
         preload="auto"
-        onPlay={() => setIsPlaying(true)}
+        onPlay={(e) => {
+          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+          setIsPlaying(true);
+        }}
         onPause={() => setIsPlaying(false)}
+        onLoadedMetadata={(e) => {
+          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+          if (Number.isFinite(e.currentTarget.duration)) {
+            setAyahDuration(e.currentTarget.duration);
+          }
+        }}
+        onCanPlay={(e) => {
+          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+        }}
         onTimeUpdate={(e) => {
           setAyahTime(e.currentTarget.currentTime);
           if (Number.isFinite(e.currentTarget.duration)) {
@@ -308,9 +330,17 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
           const audio = audioRef.current;
           if (audio && activeAyah && !usedFallbackRef.current && activeAyah.audioFallbacks[0]) {
             usedFallbackRef.current = true;
+            const rate = playbackRateRef.current;
+            audio.defaultPlaybackRate = rate;
             audio.src = activeAyah.audioFallbacks[0];
             audio.load();
-            if (shouldAutoPlayRef.current) void audio.play().catch(() => setIsPlaying(false));
+            applyPlaybackSettings(audio, rate);
+            if (shouldAutoPlayRef.current) {
+              void audio
+                .play()
+                .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+                .catch(() => setIsPlaying(false));
+            }
           } else {
             setIsPlaying(false);
           }

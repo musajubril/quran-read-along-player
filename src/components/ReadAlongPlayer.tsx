@@ -184,6 +184,7 @@ export const ReadAlongPlayer: React.FC<ReadAlongPlayerProps> = ({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    video.defaultPlaybackRate = playbackRate;
     video.playbackRate = playbackRate;
     video.preservesPitch = true;
     video.mozPreservesPitch = true;
@@ -228,6 +229,7 @@ export const ReadAlongPlayer: React.FC<ReadAlongPlayerProps> = ({
     setDuration(dur);
 
     // Ensure pitch preservation and speed immediately on metadata load
+    video.defaultPlaybackRate = playbackRate;
     video.playbackRate = playbackRate;
     video.preservesPitch = true;
     video.mozPreservesPitch = true;
@@ -297,6 +299,14 @@ export const ReadAlongPlayer: React.FC<ReadAlongPlayerProps> = ({
   };
 
   const handlePlay = () => {
+    const video = videoRef.current;
+    if (video) {
+      video.defaultPlaybackRate = playbackRate;
+      video.playbackRate = playbackRate;
+      video.preservesPitch = true;
+      video.mozPreservesPitch = true;
+      video.webkitPreservesPitch = true;
+    }
     setIsPlaying(true);
   };
 

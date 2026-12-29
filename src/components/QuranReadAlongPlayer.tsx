@@ -149,9 +149,19 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   const toastTimerRef = useRef<number | null>(null);
   const detailRef = useRef<SurahDetail | null>(null);
   const activeIndexRef = useRef<number>(activeAyahIndex);
+  const playbackRateRef = useRef<PlaybackSpeed>(playbackRate);
 
   detailRef.current = detail;
   activeIndexRef.current = activeAyahIndex;
+  playbackRateRef.current = playbackRate;
+
+  const applyPlaybackSettings = useCallback((audio: HTMLAudioElement, rate: PlaybackSpeed) => {
+    audio.defaultPlaybackRate = rate;
+    audio.playbackRate = rate;
+    audio.preservesPitch = true;
+    audio.mozPreservesPitch = true;
+    audio.webkitPreservesPitch = true;
+  }, []);
 
   const wakeLock = useWakeLock(isPlaying);
 
@@ -249,7 +259,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
 
   const activeAyah = detail ? detail.ayahs[activeAyahIndex] ?? null : null;
 
-  // Load current Ayah audio into <audio>, preserve pitch, and preload the next Ayah
+  // Load current Ayah audio into <audio>, preserve pitch & speed, and preload the next Ayah
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
@@ -259,18 +269,19 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     setAyahTime(0);
     setAyahDuration(0);
 
+    const rate = playbackRateRef.current;
+    audio.defaultPlaybackRate = rate;
     audio.src = activeAyah.audioUrl;
-    audio.playbackRate = playbackRate;
-    audio.preservesPitch = true;
-    audio.mozPreservesPitch = true;
-    audio.webkitPreservesPitch = true;
     audio.load();
+    applyPlaybackSettings(audio, rate);
 
     if (shouldPlayNextLoadRef.current) {
       setIsBuffering(true);
       const p = audio.play();
       if (p) {
-        p.catch(() => {
+        p.then(() => {
+          applyPlaybackSettings(audio, playbackRateRef.current);
+        }).catch(() => {
           setIsPlaying(false);
           setIsBuffering(false);
         });
@@ -286,17 +297,14 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       preloadAudioRef.current.preload = 'auto';
       preloadAudioRef.current.src = nextUrl;
     }
-  }, [activeAyah, detail, activeAyahIndex, playbackRate]);
+  }, [activeAyah, detail, activeAyahIndex, applyPlaybackSettings]);
 
-  // Apply playback speed & pitch preservation immediately when changed mid-ayah
+  // Apply playback speed & pitch preservation immediately when changed mid-ayah (without restarting)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    audio.playbackRate = playbackRate;
-    audio.preservesPitch = true;
-    audio.mozPreservesPitch = true;
-    audio.webkitPreservesPitch = true;
-  }, [playbackRate]);
+    applyPlaybackSettings(audio, playbackRate);
+  }, [playbackRate, applyPlaybackSettings]);
 
   // Auto-scroll active Ayah cleanly into view (keep Surah header visible when on Ayah 1)
   useEffect(() => {
@@ -448,10 +456,16 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     if (!audio || !activeAyah) return;
     if (!usedFallbackRef.current && activeAyah.audioFallbacks.length > 0) {
       usedFallbackRef.current = true;
+      const rate = playbackRateRef.current;
+      audio.defaultPlaybackRate = rate;
       audio.src = activeAyah.audioFallbacks[0];
       audio.load();
+      applyPlaybackSettings(audio, rate);
       if (shouldPlayNextLoadRef.current) {
-        void audio.play().catch(() => setIsPlaying(false));
+        void audio
+          .play()
+          .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+          .catch(() => setIsPlaying(false));
       }
       return;
     }
@@ -606,7 +620,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       <audio
         ref={audioRef}
         preload="auto"
-        onPlay={() => {
+        onPlay={(e) => {
+          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
           setIsPlaying(true);
           setIsBuffering(false);
         }}
@@ -615,7 +630,10 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           persistCurrentAyah();
         }}
         onWaiting={() => setIsBuffering(true)}
-        onCanPlay={() => setIsBuffering(false)}
+        onCanPlay={(e) => {
+          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+          setIsBuffering(false);
+        }}
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
           setAyahTime(el.currentTime);
@@ -623,6 +641,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         }}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
+          applyPlaybackSettings(el, playbackRateRef.current);
           if (Number.isFinite(el.duration)) setAyahDuration(el.duration);
         }}
         onEnded={handleAudioEnded}
