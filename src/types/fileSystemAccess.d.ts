@@ -38,7 +38,7 @@ declare global {
     ) => Promise<FileSystemDirectoryHandle>;
   }
 
-  interface HTMLVideoElement {
+  interface HTMLMediaElement {
     preservesPitch?: boolean;
     mozPreservesPitch?: boolean;
     webkitPreservesPitch?: boolean;

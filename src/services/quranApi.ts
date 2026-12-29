@@ -1,0 +1,348 @@
+import type { QuranAyah, QuranReciter, SurahDetail, SurahSummary } from '../types/quran';
+
+const API_BASE = 'https://api.alquran.cloud/v1';
+const SURAH_LIST_CACHE_KEY = 'quran_api_surah_list_v1';
+const SURAH_TEXT_CACHE_PREFIX = 'quran_api_surah_text_v1_';
+
+/**
+ * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud & Islamic Network CDN.
+ */
+export const FEATURED_RECITERS: QuranReciter[] = [
+  {
+    identifier: 'ar.alafasy',
+    englishName: 'Mishary Rashid Alafasy',
+    arabicName: 'مشاري راشد العفاسي',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.husary',
+    englishName: 'Mahmoud Khalil Al-Husary',
+    arabicName: 'محمود خليل الحصري',
+    style: 'Murattal (Clear for Study)',
+  },
+  {
+    identifier: 'ar.husarymujawwad',
+    englishName: 'Al-Husary (Mujawwad)',
+    arabicName: 'محمود خليل الحصري (المجود)',
+    style: 'Mujawwad',
+  },
+  {
+    identifier: 'ar.abdurrahmaansudais',
+    englishName: 'Abdurrahmaan As-Sudais',
+    arabicName: 'عبدالرحمن السديس',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.mahermuaiqly',
+    englishName: 'Maher Al Muaiqly',
+    arabicName: 'ماهر المعيقلي',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.abdulsamad',
+    englishName: 'Abdul Basit Abdus Samad',
+    arabicName: 'عبدالباسط عبدالصمد',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.shaatree',
+    englishName: 'Abu Bakr Ash-Shaatree',
+    arabicName: 'أبو بكر الشاطري',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.saoodshuraym',
+    englishName: 'Saood Ash-Shuraym',
+    arabicName: 'سعود الشريم',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.hudhaify',
+    englishName: 'Ali Al-Hudhaify',
+    arabicName: 'علي بن عبدالرحمن الحذيفي',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.muhammadayyoub',
+    englishName: 'Muhammad Ayyoub',
+    arabicName: 'محمد أيوب',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.muhammadjibreel',
+    englishName: 'Muhammad Jibreel',
+    arabicName: 'محمد جبريل',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.abdullahbasfar',
+    englishName: 'Abdullah Basfar',
+    arabicName: 'عبد الله بصفر',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.ahmedajamy',
+    englishName: 'Ahmed ibn Ali Al-Ajamy',
+    arabicName: 'أحمد بن علي العجمي',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.hanirifai',
+    englishName: 'Hani Ar-Rifai',
+    arabicName: 'هاني الرفاعي',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.ibrahimakhbar',
+    englishName: 'Ibrahim Al-Akhdar',
+    arabicName: 'إبراهيم الأخضر',
+    style: 'Murattal',
+  },
+  {
+    identifier: 'ar.aymanswoaid',
+    englishName: 'Ayman Sowaid',
+    arabicName: 'أيمن سويد',
+    style: 'Tajweed Study',
+  },
+];
+
+export const DEFAULT_RECITER_ID = 'ar.alafasy';
+
+const BISMILLAH_UTHMANI = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+
+function cleanArabicText(raw: string, surahNumber: number, ayahNumberInSurah: number): string {
+  // Strip UTF-8 BOM that AlQuran.cloud includes on Surah 1 Ayah 1
+  let text = raw.replace(/^\uFEFF/, '').trim();
+
+  // For all Surahs except Al-Fatihah (1) and At-Tawbah (9), quran-uthmani prepends
+  // the Bismillah to Ayah 1; strip it so we render a dedicated centered Bismillah header.
+  if (surahNumber !== 1 && surahNumber !== 9 && ayahNumberInSurah === 1) {
+    if (text.startsWith(BISMILLAH_UTHMANI)) {
+      text = text.slice(BISMILLAH_UTHMANI.length).trim();
+    }
+  }
+  return text;
+}
+
+/**
+ * Converts Western digits into traditional Arabic-Indic verse numerals (e.g. 12 -> ١٢).
+ */
+export function toArabicIndicDigits(num: number): string {
+  const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(num)
+    .split('')
+    .map((ch) => {
+      const code = ch.charCodeAt(0) - 48;
+      return code >= 0 && code <= 9 ? digits[code] : ch;
+    })
+    .join('');
+}
+
+export function getReciterById(reciterId: string): QuranReciter {
+  return (
+    FEATURED_RECITERS.find((r) => r.identifier === reciterId) ?? FEATURED_RECITERS[0]
+  );
+}
+
+/**
+ * Fetches the full list of 114 Surahs (cached in localStorage for instant offline reload).
+ */
+export async function fetchSurahList(): Promise<SurahSummary[]> {
+  try {
+    const cachedRaw = localStorage.getItem(SURAH_LIST_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw) as SurahSummary[];
+      if (Array.isArray(cached) && cached.length === 114) {
+        return cached;
+      }
+    }
+  } catch {
+    // Proceed to network fetch
+  }
+
+  const response = await fetch(`${API_BASE}/surah`);
+  if (!response.ok) {
+    throw new Error(`Unable to load Surah list (HTTP ${response.status}).`);
+  }
+  const json = (await response.json()) as {
+    code: number;
+    data: Array<{
+      number: number;
+      name: string;
+      englishName: string;
+      englishNameTranslation: string;
+      numberOfAyahs: number;
+      revelationType: string;
+    }>;
+  };
+
+  const list: SurahSummary[] = json.data.map((s) => ({
+    number: s.number,
+    name: s.name,
+    englishName: s.englishName,
+    englishNameTranslation: s.englishNameTranslation,
+    numberOfAyahs: s.numberOfAyahs,
+    revelationType: s.revelationType,
+  }));
+
+  try {
+    localStorage.setItem(SURAH_LIST_CACHE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors
+  }
+
+  return list;
+}
+
+interface CachedSurahBase {
+  surah: SurahSummary;
+  ayahs: Array<{
+    number: number;
+    numberInSurah: number;
+    arabicText: string;
+    translationText: string;
+    juz: number;
+    page: number;
+  }>;
+}
+
+interface AlQuranEditionAyah {
+  number: number;
+  numberInSurah: number;
+  text: string;
+  audio?: string;
+  audioSecondary?: string[];
+  juz: number;
+  page: number;
+}
+
+interface AlQuranEditionBlock {
+  number: number;
+  name: string;
+  englishName: string;
+  englishNameTranslation: string;
+  revelationType: string;
+  numberOfAyahs: number;
+  ayahs: AlQuranEditionAyah[];
+  edition: {
+    identifier: string;
+  };
+}
+
+function buildAudioUrls(reciterId: string, globalAyahNumber: number): {
+  primary: string;
+  fallbacks: string[];
+} {
+  return {
+    primary: `https://cdn.islamic.network/quran/audio/128/${reciterId}/${globalAyahNumber}.mp3`,
+    fallbacks: [
+      `https://cdn.islamic.network/quran/audio/64/${reciterId}/${globalAyahNumber}.mp3`,
+    ],
+  };
+}
+
+/**
+ * Fetches a complete Surah with Uthmani Arabic text, Sahih International English translation,
+ * and ayah-by-ayah audio URLs for the selected reciter.
+ * Text + metadata are cached in localStorage so switching reciters or re-opening is instant.
+ */
+export async function fetchSurahDetail(
+  surahNumber: number,
+  reciterId: string
+): Promise<SurahDetail> {
+  // Check if Arabic + English text is already cached locally
+  try {
+    const cachedRaw = localStorage.getItem(`${SURAH_TEXT_CACHE_PREFIX}${surahNumber}`);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw) as CachedSurahBase;
+      if (cached && cached.surah && Array.isArray(cached.ayahs) && cached.ayahs.length > 0) {
+        return {
+          surah: cached.surah,
+          reciterId,
+          hasBismillahHeader: surahNumber !== 1 && surahNumber !== 9,
+          ayahs: cached.ayahs.map((a) => {
+            const urls = buildAudioUrls(reciterId, a.number);
+            return {
+              ...a,
+              audioUrl: urls.primary,
+              audioFallbacks: urls.fallbacks,
+            };
+          }),
+        };
+      }
+    }
+  } catch {
+    // Fallback to fresh API fetch
+  }
+
+  const url = `${API_BASE}/surah/${surahNumber}/editions/quran-uthmani,en.sahih,${encodeURIComponent(
+    reciterId
+  )}`;
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Unable to load Surah ${surahNumber} (HTTP ${response.status}).`);
+  }
+
+  const json = (await response.json()) as {
+    code: number;
+    data: AlQuranEditionBlock[];
+  };
+
+  const arabicBlock = json.data.find((d) => d.edition.identifier === 'quran-uthmani') ?? json.data[0];
+  const englishBlock = json.data.find((d) => d.edition.identifier === 'en.sahih') ?? json.data[1];
+  const audioBlock = json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[2];
+
+  const surah: SurahSummary = {
+    number: arabicBlock.number,
+    name: arabicBlock.name,
+    englishName: arabicBlock.englishName,
+    englishNameTranslation: arabicBlock.englishNameTranslation,
+    numberOfAyahs: arabicBlock.numberOfAyahs,
+    revelationType: arabicBlock.revelationType,
+  };
+
+  const ayahs: QuranAyah[] = arabicBlock.ayahs.map((a, idx) => {
+    const en = englishBlock?.ayahs[idx];
+    const au = audioBlock?.ayahs[idx];
+    const fallbackUrls = buildAudioUrls(reciterId, a.number);
+
+    return {
+      number: a.number,
+      numberInSurah: a.numberInSurah,
+      arabicText: cleanArabicText(a.text, surahNumber, a.numberInSurah),
+      translationText: en?.text ?? '',
+      audioUrl: au?.audio || fallbackUrls.primary,
+      audioFallbacks:
+        au?.audioSecondary && au.audioSecondary.length > 0
+          ? au.audioSecondary
+          : fallbackUrls.fallbacks,
+      juz: a.juz,
+      page: a.page,
+    };
+  });
+
+  // Cache the text + metadata locally (keep storage light by omitting huge surahs only if quota hit)
+  try {
+    const toCache: CachedSurahBase = {
+      surah,
+      ayahs: ayahs.map(({ number, numberInSurah, arabicText, translationText, juz, page }) => ({
+        number,
+        numberInSurah,
+        arabicText,
+        translationText,
+        juz,
+        page,
+      })),
+    };
+    localStorage.setItem(`${SURAH_TEXT_CACHE_PREFIX}${surahNumber}`, JSON.stringify(toCache));
+  } catch {
+    // Ignore localStorage quota limits gracefully
+  }
+
+  return {
+    surah,
+    reciterId,
+    ayahs,
+    hasBismillahHeader: surahNumber !== 1 && surahNumber !== 9,
+  };
+}

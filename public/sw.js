@@ -1,4 +1,5 @@
-const CACHE_NAME = 'quran-read-along-shell-v1';
+const CACHE_NAME = 'quran-read-along-shell-v2';
+const API_CACHE_NAME = 'quran-read-along-api-v1';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -18,13 +19,14 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const allowed = new Set([CACHE_NAME, API_CACHE_NAME]);
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => !allowed.has(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -37,11 +39,31 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Only cache same-origin HTTP(S) app assets; never intercept blob: video URLs
-  if (url.origin !== self.location.origin) return;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Navigation requests: network first with cached index.html fallback for 100% offline launch
+  // Cache AlQuran.cloud JSON responses with stale-while-revalidate for offline reading
+  if (url.hostname === 'api.alquran.cloud') {
+    event.respondWith(
+      caches.open(API_CACHE_NAME).then((cache) =>
+        cache.match(request).then((cached) => {
+          const networkFetch = fetch(request)
+            .then((response) => {
+              if (response && response.ok) {
+                cache.put(request, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  // Only cache same-origin app shell assets; never intercept blob: video URLs or third-party MP3 streams
+  if (url.origin !== self.location.origin) return;
+
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -55,7 +77,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static app assets: cache first, update in background
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

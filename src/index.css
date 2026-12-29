@@ -43,6 +43,7 @@
 
   --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
   --font-serif: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+  --font-arabic: 'Amiri', 'Scheherazade New', 'Traditional Arabic', 'Geeza Pro', 'Arabic Typesetting', serif;
   --font-mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
 }
 
@@ -1705,5 +1706,415 @@ code {
 
   .offline-badge {
     display: none;
+  }
+}
+
+/* ==========================================================================
+   Mode Switcher & Built-In Quran Read-Along Styles
+   ========================================================================== */
+
+.mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.mode-tab:hover {
+  color: var(--teal-900);
+}
+
+.mode-tab-active {
+  background: var(--bg-surface);
+  color: var(--teal-900);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Reciter Selection Bar */
+.reciter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-sm);
+}
+
+.reciter-bar-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--teal-800);
+}
+
+.reciter-bar-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.reciter-bar-sub {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.reciter-select-wrap {
+  min-width: 260px;
+  flex: 0 1 360px;
+}
+
+.reciter-select {
+  width: 100%;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface-warm);
+  color: var(--teal-900);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hero-surah-arabic {
+  font-family: var(--font-arabic);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 400;
+  color: var(--teal-800);
+  margin-left: 4px;
+}
+
+.surah-arabic-pill {
+  font-family: var(--font-arabic);
+  font-size: 1.15rem;
+  color: var(--teal-800);
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+
+.drawer-arabic-name {
+  font-family: var(--font-arabic);
+  font-size: 1.05rem;
+  color: var(--teal-800);
+  flex-shrink: 0;
+}
+
+/* Built-In Quran Read-Along Player Shell */
+.quran-player-shell {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: clip;
+}
+
+.player-surah-meaning {
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.reader-progress-strip {
+  height: 4px;
+  width: 100%;
+  background: var(--bg-subtle);
+}
+
+.reader-progress-strip-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-800), var(--emerald-500));
+  transition: width 220ms ease;
+}
+
+.reader-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(21, 60, 61, 0.92);
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.mushaf-stage {
+  background: linear-gradient(180deg, #fffdf8 0%, #faf6ee 100%);
+  min-height: 54vh;
+  padding: 28px 20px 36px;
+}
+
+.mushaf-loading {
+  min-height: 42vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--text-secondary);
+}
+
+.mushaf-container {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.mushaf-surah-banner {
+  text-align: center;
+  padding: 22px 20px 24px;
+  margin-bottom: 22px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #ffffff 0%, #f4faf6 100%);
+  border: 1px solid #d4e4db;
+  box-shadow: var(--shadow-sm);
+}
+
+.mushaf-surah-arabic {
+  font-family: var(--font-arabic);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  color: var(--teal-900);
+  line-height: 1.5;
+}
+
+.mushaf-surah-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.mushaf-bismillah {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+  font-family: var(--font-arabic);
+  font-size: clamp(1.55rem, 3vw, 2.1rem);
+  color: var(--teal-800);
+  line-height: 1.7;
+}
+
+/* Ayah Cards */
+.ayah-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ayah-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 20px 24px;
+  scroll-margin-top: 96px;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.ayah-card:hover {
+  border-color: var(--border-medium);
+  background: #fffefb;
+}
+
+.ayah-card-active {
+  border-color: var(--emerald-500);
+  background: linear-gradient(135deg, #ffffff 0%, #f1faf5 100%);
+  box-shadow: 0 0 0 3px rgba(54, 147, 105, 0.14), var(--shadow-md);
+}
+
+.ayah-card-looped {
+  border-left: 4px solid var(--gold-500);
+}
+
+.ayah-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ayah-key-badge {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--teal-800);
+  background: var(--teal-100);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.ayah-card-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ayah-loop-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ayah-arabic {
+  margin: 0;
+  font-family: var(--font-arabic);
+  color: #102526;
+  text-align: right;
+  line-height: 2.15;
+  word-spacing: 2px;
+}
+
+.ayah-font-sm .ayah-arabic {
+  font-size: 1.55rem;
+}
+
+.ayah-font-md .ayah-arabic {
+  font-size: 1.95rem;
+}
+
+.ayah-font-lg .ayah-arabic {
+  font-size: 2.35rem;
+}
+
+.ayah-font-xl .ayah-arabic {
+  font-size: 2.8rem;
+}
+
+.ayah-ornament-num {
+  color: var(--gold-600);
+  font-size: 0.78em;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.ayah-translation {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
+  font-size: 0.96rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.mushaf-bottom-nav {
+  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Sticky Bottom Controls Dock */
+.quran-controls-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  padding: 12px 18px 14px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border-medium);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dock-reciter-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.dock-reciter-select {
+  border: none;
+  background: transparent;
+  color: var(--teal-900);
+  font-size: 0.8rem;
+  font-weight: 600;
+  max-width: 175px;
+  cursor: pointer;
+}
+
+.mini-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 0.75s linear infinite;
+}
+
+@media (max-width: 780px) {
+  .mode-switcher {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mode-tab {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .reciter-select-wrap {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .ayah-card {
+    padding: 16px;
+  }
+
+  .ayah-font-md .ayah-arabic {
+    font-size: 1.65rem;
+  }
+
+  .ayah-font-lg .ayah-arabic {
+    font-size: 1.95rem;
+  }
+
+  .ayah-font-xl .ayah-arabic {
+    font-size: 2.25rem;
   }
 }

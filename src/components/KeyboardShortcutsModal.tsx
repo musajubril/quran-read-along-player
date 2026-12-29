@@ -1,13 +1,25 @@
 import React, { useEffect } from 'react';
 import { Keyboard, X } from 'lucide-react';
+import type { AppMode } from '../types/quran';
 
 interface KeyboardShortcutsModalProps {
   open: boolean;
+  mode: AppMode;
   onClose: () => void;
 }
 
-const SHORTCUTS = [
+const QURAN_SHORTCUTS = [
   { keys: ['Space'], action: 'Play / Pause recitation' },
+  { keys: ['←', '→'], action: 'Previous / Next Ayah' },
+  { keys: ['R'], action: 'Replay current Ayah from start' },
+  { keys: ['A', 'B'], action: 'Mark A-B Ayah loop start / end' },
+  { keys: ['Esc'], action: 'Clear active A-B Ayah loop' },
+  { keys: ['M'], action: 'Mute / Unmute audio' },
+  { keys: ['?'], action: 'Show or hide this shortcuts guide' },
+];
+
+const LOCAL_SHORTCUTS = [
+  { keys: ['Space'], action: 'Play / Pause video recitation' },
   { keys: ['←', '→'], action: 'Seek backward / forward 5 seconds' },
   { keys: ['R'], action: 'Quick Rewind 10 seconds' },
   { keys: ['A', 'B'], action: 'Mark A-B verse loop start / end' },
@@ -19,6 +31,7 @@ const SHORTCUTS = [
 
 export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   open,
+  mode,
   onClose,
 }) => {
   useEffect(() => {
@@ -35,6 +48,8 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
 
   if (!open) return null;
 
+  const list = mode === 'quran' ? QURAN_SHORTCUTS : LOCAL_SHORTCUTS;
+
   return (
     <div
       className="modal-backdrop"
@@ -47,7 +62,9 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         <div className="modal-header">
           <div className="modal-title-row">
             <Keyboard size={18} />
-            <h3 id="shortcuts-modal-title">Keyboard Shortcuts</h3>
+            <h3 id="shortcuts-modal-title">
+              Keyboard Shortcuts ({mode === 'quran' ? 'Quran Mode' : 'Local Videos'})
+            </h3>
           </div>
           <button
             type="button"
@@ -60,7 +77,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         </div>
 
         <ul className="shortcuts-list">
-          {SHORTCUTS.map((item) => (
+          {list.map((item) => (
             <li key={item.action} className="shortcut-row">
               <span className="shortcut-action">{item.action}</span>
               <span className="shortcut-keys">

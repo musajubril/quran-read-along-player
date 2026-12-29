@@ -1,13 +1,18 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ContinueReadingHero } from './components/ContinueReadingHero';
 import { FolderConnectCard } from './components/FolderConnectCard';
 import { Header } from './components/Header';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { PlaylistDrawer } from './components/PlaylistDrawer';
+import { QuranContinueHero } from './components/QuranContinueHero';
+import { QuranReadAlongPlayer } from './components/QuranReadAlongPlayer';
+import { QuranSurahBrowser } from './components/QuranSurahBrowser';
+import { QuranSurahDrawer } from './components/QuranSurahDrawer';
 import { ReadAlongPlayer } from './components/ReadAlongPlayer';
 import { SurahLibraryGrid } from './components/SurahLibraryGrid';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { DEFAULT_RECITER_ID, fetchSurahList } from './services/quranApi';
 import {
   clearReadingProgress,
   getResumeTimestamp,
@@ -16,35 +21,305 @@ import {
   saveFileProgressEntry,
   saveReadingProgress,
 } from './storage/progressStore';
+import {
+  clearQuranProgress,
+  loadQuranProgress,
+  loadSavedAppMode,
+  loadSurahProgressMap,
+  saveAppMode,
+  saveQuranProgress,
+  saveSurahAyahProgress,
+} from './storage/quranProgressStore';
 import type {
   FileProgressMap,
   PlaybackSpeed,
   ReadingProgress,
   VideoTrack,
 } from './types';
+import type {
+  AppMode,
+  QuranReadingProgress,
+  SurahProgressMap,
+  SurahSummary,
+} from './types/quran';
 
 export const App: React.FC = () => {
   const library = useMediaLibrary();
   const pwa = usePwaInstall();
 
+  // Mode switcher: Built-In Quran Read-Along (default) vs Local Video Folder
+  const [mode, setMode] = useState<AppMode>(() => loadSavedAppMode() ?? 'quran');
+
+  // --- Built-In Quran Mode State ---
+  const [surahs, setSurahs] = useState<SurahSummary[]>([]);
+  const [surahsLoading, setSurahsLoading] = useState<boolean>(true);
+  const [surahsError, setSurahsError] = useState<string | null>(null);
+  const [quranProgress, setQuranProgress] = useState<QuranReadingProgress | null>(() =>
+    loadQuranProgress()
+  );
+  const [surahProgressMap, setSurahProgressMap] = useState<SurahProgressMap>(() =>
+    loadSurahProgressMap()
+  );
+  const [selectedReciterId, setSelectedReciterId] = useState<string>(
+    () => loadQuranProgress()?.reciterId ?? DEFAULT_RECITER_ID
+  );
+  const [quranPlaybackRate, setQuranPlaybackRate] = useState<PlaybackSpeed>(
+    () => loadQuranProgress()?.playbackRate ?? 1
+  );
+  const [showTranslation, setShowTranslation] = useState<boolean>(
+    () => loadQuranProgress()?.showTranslation ?? true
+  );
+  const [arabicFontSize, setArabicFontSize] = useState<
+    QuranReadingProgress['arabicFontSize']
+  >(() => loadQuranProgress()?.arabicFontSize ?? 'md');
+  const [activeSurahNumber, setActiveSurahNumber] = useState<number | null>(null);
+  const [quranInitialAyah, setQuranInitialAyah] = useState<number>(1);
+  const [quranAutoPlay, setQuranAutoPlay] = useState<boolean>(false);
+  const [quranSessionId, setQuranSessionId] = useState<number>(0);
+
+  // --- Local Videos Mode State ---
   const [progress, setProgress] = useState<ReadingProgress | null>(() =>
     loadReadingProgress()
   );
   const [fileProgressMap, setFileProgressMap] = useState<FileProgressMap>(() =>
     loadFileProgressMap()
   );
-
-  // Active player state
   const [activeTrackFileName, setActiveTrackFileName] = useState<string | null>(null);
   const [sessionInitialTime, setSessionInitialTime] = useState<number>(0);
   const [playbackSessionId, setPlaybackSessionId] = useState<number>(0);
   const [autoPlayOnLoad, setAutoPlayOnLoad] = useState<boolean>(true);
   const [isResuming, setIsResuming] = useState<boolean>(false);
 
-  // UI overlays
+  // Shared UI Overlays
   const [playlistOpen, setPlaylistOpen] = useState<boolean>(false);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [bannerNotice, setBannerNotice] = useState<string | null>(null);
+
+  const showNotice = useCallback((message: string) => {
+    setBannerNotice(message);
+    window.setTimeout(() => {
+      setBannerNotice((prev) => (prev === message ? null : prev));
+    }, 4000);
+  }, []);
+
+  // Load 114-Surah index (cached locally after first load)
+  const loadSurahDirectory = useCallback(async () => {
+    setSurahsLoading(true);
+    setSurahsError(null);
+    try {
+      const list = await fetchSurahList();
+      setSurahs(list);
+    } catch (err) {
+      setSurahsError(
+        err instanceof Error
+          ? err.message
+          : 'Could not reach AlQuran.cloud. Connect to the internet once to cache the Surah list, or switch to Local Videos mode.'
+      );
+    } finally {
+      setSurahsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSurahDirectory();
+  }, [loadSurahDirectory]);
+
+  const handleModeChange = useCallback((nextMode: AppMode) => {
+    setMode(nextMode);
+    saveAppMode(nextMode);
+    setPlaylistOpen(false);
+    setBannerNotice(null);
+  }, []);
+
+  // =========================================================================
+  // Built-In Quran Read-Along Handlers
+  // =========================================================================
+
+  const quranCompletedSurahs = quranProgress?.completedSurahs ?? [];
+
+  const updateQuranPrefs = useCallback(
+    (patch: Partial<QuranReadingProgress>) => {
+      setQuranProgress((prev) => {
+        if (!prev) return prev;
+        const next: QuranReadingProgress = {
+          ...prev,
+          ...patch,
+          updatedAt: Date.now(),
+        };
+        saveQuranProgress(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleSelectReciter = useCallback(
+    (reciterId: string) => {
+      setSelectedReciterId(reciterId);
+      updateQuranPrefs({ reciterId });
+    },
+    [updateQuranPrefs]
+  );
+
+  const handleQuranRateChange = useCallback(
+    (rate: PlaybackSpeed) => {
+      setQuranPlaybackRate(rate);
+      updateQuranPrefs({ playbackRate: rate });
+    },
+    [updateQuranPrefs]
+  );
+
+  const handleToggleTranslation = useCallback(() => {
+    setShowTranslation((prev) => {
+      const next = !prev;
+      updateQuranPrefs({ showTranslation: next });
+      return next;
+    });
+  }, [updateQuranPrefs]);
+
+  const handleFontSizeChange = useCallback(
+    (size: QuranReadingProgress['arabicFontSize']) => {
+      setArabicFontSize(size);
+      updateQuranPrefs({ arabicFontSize: size });
+    },
+    [updateQuranPrefs]
+  );
+
+  const openSurah = useCallback(
+    (surahNumber: number, ayahNumber: number, autoPlay: boolean) => {
+      setBannerNotice(null);
+      setActiveSurahNumber(surahNumber);
+      setQuranInitialAyah(ayahNumber);
+      setQuranAutoPlay(autoPlay);
+      setQuranSessionId((id) => id + 1);
+    },
+    []
+  );
+
+  const handleSelectSurah = useCallback(
+    (surah: SurahSummary) => {
+      const isDone = quranCompletedSurahs.includes(surah.number);
+      const saved = surahProgressMap[surah.number];
+      const startAyah = !isDone && saved && saved.ayahNumberInSurah > 1 ? saved.ayahNumberInSurah : 1;
+      openSurah(surah.number, startAyah, true);
+    },
+    [quranCompletedSurahs, surahProgressMap, openSurah]
+  );
+
+  const handleContinueQuran = useCallback(() => {
+    if (!quranProgress) return;
+    openSurah(quranProgress.surahNumber, quranProgress.ayahNumberInSurah, true);
+  }, [quranProgress, openSurah]);
+
+  const handleSaveQuranAyahProgress = useCallback(
+    (
+      surahNumber: number,
+      surahEnglishName: string,
+      surahArabicName: string,
+      ayahNumberInSurah: number,
+      totalAyahs: number
+    ) => {
+      const nextMap = saveSurahAyahProgress(surahNumber, ayahNumberInSurah, totalAyahs);
+      setSurahProgressMap(nextMap);
+
+      setQuranProgress((prev) => {
+        const next: QuranReadingProgress = {
+          reciterId: selectedReciterId,
+          surahNumber,
+          surahEnglishName,
+          surahArabicName,
+          ayahNumberInSurah,
+          totalAyahs,
+          playbackRate: quranPlaybackRate,
+          showTranslation,
+          arabicFontSize,
+          completedSurahs: prev?.completedSurahs ?? [],
+          updatedAt: Date.now(),
+        };
+        saveQuranProgress(next);
+        return next;
+      });
+    },
+    [selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+  );
+
+  const handleSurahCompleted = useCallback(
+    (surahNumber: number) => {
+      const nextSurah = surahs.find((s) => s.number === surahNumber + 1);
+
+      setQuranProgress((prev) => {
+        const existing = prev?.completedSurahs ?? [];
+        const merged = existing.includes(surahNumber)
+          ? existing
+          : [...existing, surahNumber];
+
+        const next: QuranReadingProgress = {
+          reciterId: selectedReciterId,
+          surahNumber: nextSurah ? nextSurah.number : surahNumber,
+          surahEnglishName: nextSurah
+            ? nextSurah.englishName
+            : prev?.surahEnglishName ?? `Surah ${surahNumber}`,
+          surahArabicName: nextSurah ? nextSurah.name : prev?.surahArabicName ?? '',
+          ayahNumberInSurah: nextSurah ? 1 : prev?.totalAyahs ?? 1,
+          totalAyahs: nextSurah ? nextSurah.numberOfAyahs : prev?.totalAyahs ?? 1,
+          playbackRate: quranPlaybackRate,
+          showTranslation,
+          arabicFontSize,
+          completedSurahs: merged,
+          updatedAt: Date.now(),
+        };
+        saveQuranProgress(next);
+        return next;
+      });
+    },
+    [surahs, selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+  );
+
+  const handleToggleSurahCompleted = useCallback(
+    (surahNumber: number) => {
+      const target = surahs.find((s) => s.number === surahNumber);
+      setQuranProgress((prev) => {
+        const existing = prev?.completedSurahs ?? [];
+        const isDone = existing.includes(surahNumber);
+        const nextCompleted = isDone
+          ? existing.filter((n) => n !== surahNumber)
+          : [...existing, surahNumber];
+
+        const next: QuranReadingProgress = {
+          reciterId: prev?.reciterId ?? selectedReciterId,
+          surahNumber: prev?.surahNumber ?? surahNumber,
+          surahEnglishName:
+            prev?.surahEnglishName ?? target?.englishName ?? `Surah ${surahNumber}`,
+          surahArabicName: prev?.surahArabicName ?? target?.name ?? '',
+          ayahNumberInSurah: prev?.ayahNumberInSurah ?? 1,
+          totalAyahs: prev?.totalAyahs ?? target?.numberOfAyahs ?? 1,
+          playbackRate: prev?.playbackRate ?? quranPlaybackRate,
+          showTranslation: prev?.showTranslation ?? showTranslation,
+          arabicFontSize: prev?.arabicFontSize ?? arabicFontSize,
+          completedSurahs: nextCompleted,
+          updatedAt: Date.now(),
+        };
+        saveQuranProgress(next);
+        return next;
+      });
+    },
+    [surahs, selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+  );
+
+  const handleResetQuranProgress = useCallback(() => {
+    const confirmed = window.confirm(
+      'Reset your saved Quran reading bookmark and completed Surah checkmarks on this device?'
+    );
+    if (!confirmed) return;
+    clearQuranProgress();
+    setQuranProgress(null);
+    setSurahProgressMap({});
+    showNotice('Quran reading progress has been reset.');
+  }, [showNotice]);
+
+  // =========================================================================
+  // Local Videos Mode Handlers
+  // =========================================================================
 
   const activeTrackIndex = useMemo(() => {
     if (!activeTrackFileName) return -1;
@@ -58,17 +333,6 @@ export const App: React.FC = () => {
   const currentPlaybackRate: PlaybackSpeed =
     (progress?.playbackRate as PlaybackSpeed | undefined) ?? 1;
 
-  const showNotice = useCallback((message: string) => {
-    setBannerNotice(message);
-    window.setTimeout(() => {
-      setBannerNotice((prev) => (prev === message ? null : prev));
-    }, 4000);
-  }, []);
-
-  /**
-   * Starts playing a specific track (from saved progress with -3s rewind buffer,
-   * or from 00:00 if new/completed).
-   */
   const launchTrack = useCallback(
     (track: VideoTrack, seekTimestamp: number, shouldAutoPlay = true) => {
       setBannerNotice(null);
@@ -80,11 +344,6 @@ export const App: React.FC = () => {
     []
   );
 
-  /**
-   * One-Tap "Continue Reading" handler:
-   * Ties dirHandle.requestPermission({ mode: 'read' }) and video playback
-   * to the exact same user click gesture to satisfy browser security & autoplay rules.
-   */
   const handleContinueReading = useCallback(async () => {
     if (!progress) return;
     setIsResuming(true);
@@ -123,11 +382,6 @@ export const App: React.FC = () => {
     }
   }, [progress, library, launchTrack, showNotice]);
 
-  /**
-   * Selects a Surah from the grid or drawer.
-   * If the student has partial progress on that Surah (and hasn't completed it),
-   * resumes with the natural 3-second rewind buffer; otherwise starts at 00:00.
-   */
   const handleSelectTrack = useCallback(
     (track: VideoTrack) => {
       const isDone = completedFiles.includes(track.fileName);
@@ -137,7 +391,6 @@ export const App: React.FC = () => {
           ? getResumeTimestamp(savedEntry.timestamp)
           : 0;
 
-      // Immediately update active bookmark so Continue Reading reflects latest pick
       const nextProgress: ReadingProgress = {
         reciterId: progress?.reciterId ?? 'default',
         fileName: track.fileName,
@@ -155,10 +408,6 @@ export const App: React.FC = () => {
     [completedFiles, fileProgressMap, progress?.reciterId, currentPlaybackRate, launchTrack]
   );
 
-  /**
-   * Background Auto-Save callback invoked on pause, throttled 5s timeupdate,
-   * visibilitychange, and pagehide.
-   */
   const handleSaveProgress = useCallback(
     (fileName: string, timestamp: number, duration: number) => {
       const updatedMap = saveFileProgressEntry(fileName, timestamp, duration);
@@ -194,17 +443,14 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  /**
-   * End-of-Video Rollover (>= 98%):
-   * Marks current Surah completed and advances the saved bookmark to 00:00 of the next Surah.
-   */
   const handleReachCompletion = useCallback(
     (track: VideoTrack, duration: number) => {
       const updatedMap = saveFileProgressEntry(track.fileName, duration, duration);
       setFileProgressMap(updatedMap);
 
       const idx = library.tracks.findIndex((t) => t.fileName === track.fileName);
-      const nextTrack = idx >= 0 && idx + 1 < library.tracks.length ? library.tracks[idx + 1] : null;
+      const nextTrack =
+        idx >= 0 && idx + 1 < library.tracks.length ? library.tracks[idx + 1] : null;
 
       setProgress((prev) => {
         const existingCompleted = prev?.completedFiles ?? [];
@@ -228,21 +474,21 @@ export const App: React.FC = () => {
     [library.tracks]
   );
 
-  /**
-   * When playback reaches the actual end of the video, auto-advance to the next Surah at 00:00.
-   */
   const handleTrackEnded = useCallback(
     (track: VideoTrack, duration: number) => {
       handleReachCompletion(track, duration);
 
       const idx = library.tracks.findIndex((t) => t.fileName === track.fileName);
-      const nextTrack = idx >= 0 && idx + 1 < library.tracks.length ? library.tracks[idx + 1] : null;
+      const nextTrack =
+        idx >= 0 && idx + 1 < library.tracks.length ? library.tracks[idx + 1] : null;
 
       if (nextTrack) {
         showNotice(`Completed ${track.displayName}. Auto-advancing to ${nextTrack.displayName}.`);
         launchTrack(nextTrack, 0, true);
       } else {
-        showNotice(`MashaAllah! You completed ${track.displayName} — the last Surah in this folder.`);
+        showNotice(
+          `MashaAllah! You completed ${track.displayName} — the last Surah in this folder.`
+        );
       }
     },
     [handleReachCompletion, library.tracks, launchTrack, showNotice]
@@ -272,13 +518,13 @@ export const App: React.FC = () => {
 
   const handleResetProgress = useCallback(() => {
     const confirmed = window.confirm(
-      'Reset your saved reading bookmark and completed Surah checkmarks on this device?'
+      'Reset your saved local video bookmark and completed Surah checkmarks on this device?'
     );
     if (!confirmed) return;
     clearReadingProgress();
     setProgress(null);
     setFileProgressMap({});
-    showNotice('Reading progress has been reset.');
+    showNotice('Local video reading progress has been reset.');
   }, [showNotice]);
 
   const handleChangeFolder = useCallback(async () => {
@@ -297,6 +543,8 @@ export const App: React.FC = () => {
   return (
     <div className="app-shell">
       <Header
+        mode={mode}
+        onModeChange={handleModeChange}
         folderName={library.folderName}
         trackCount={library.tracks.length}
         completedCount={completedInLibraryCount}
@@ -305,7 +553,13 @@ export const App: React.FC = () => {
         onChangeFolder={() => void handleChangeFolder()}
         onTogglePlaylist={() => setPlaylistOpen(true)}
         onToggleShortcuts={() => setShortcutsOpen(true)}
-        onGoHome={() => setActiveTrackFileName(null)}
+        onGoHome={() => {
+          if (mode === 'quran') {
+            setActiveSurahNumber(null);
+          } else {
+            setActiveTrackFileName(null);
+          }
+        }}
       />
 
       <main className="app-main">
@@ -315,7 +569,55 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {activeTrack ? (
+        {mode === 'quran' ? (
+          activeSurahNumber !== null ? (
+            <QuranReadAlongPlayer
+              surahNumber={activeSurahNumber}
+              initialAyahNumber={quranInitialAyah}
+              autoPlayOnLoad={quranAutoPlay}
+              playbackSessionId={quranSessionId}
+              reciterId={selectedReciterId}
+              playbackRate={quranPlaybackRate}
+              showTranslation={showTranslation}
+              arabicFontSize={arabicFontSize}
+              isCompleted={quranCompletedSurahs.includes(activeSurahNumber)}
+              onReciterChange={handleSelectReciter}
+              onPlaybackRateChange={handleQuranRateChange}
+              onToggleTranslation={handleToggleTranslation}
+              onFontSizeChange={handleFontSizeChange}
+              onSaveAyahProgress={handleSaveQuranAyahProgress}
+              onSurahCompleted={handleSurahCompleted}
+              onNavigateSurah={(nextNum, autoPlay) => openSurah(nextNum, 1, autoPlay)}
+              onToggleSurahDrawer={() => setPlaylistOpen(true)}
+              onToggleShortcutsModal={() => setShortcutsOpen(true)}
+              onBackHome={() => setActiveSurahNumber(null)}
+            />
+          ) : (
+            <div className="home-stack">
+              {quranProgress && (
+                <QuranContinueHero
+                  progress={quranProgress}
+                  onContinue={handleContinueQuran}
+                />
+              )}
+
+              <QuranSurahBrowser
+                surahs={surahs}
+                isLoading={surahsLoading}
+                error={surahsError}
+                selectedReciterId={selectedReciterId}
+                bookmarkedSurahNumber={quranProgress?.surahNumber ?? null}
+                completedSurahs={quranCompletedSurahs}
+                surahProgressMap={surahProgressMap}
+                onSelectReciter={handleSelectReciter}
+                onSelectSurah={handleSelectSurah}
+                onToggleCompleted={handleToggleSurahCompleted}
+                onRetryLoad={() => void loadSurahDirectory()}
+                onResetProgress={handleResetQuranProgress}
+              />
+            </div>
+          )
+        ) : activeTrack ? (
           <ReadAlongPlayer
             track={activeTrack}
             trackIndex={activeTrackIndex}
@@ -347,7 +649,6 @@ export const App: React.FC = () => {
           />
         ) : (
           <div className="home-stack">
-            {/* 3B: Continue Reading Hero Card (always prominent whenever a bookmark exists) */}
             {progress && (
               <ContinueReadingHero
                 progress={progress}
@@ -358,7 +659,6 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Folder Connection / Permission Gate OR 3A: Surah Playlist Grid */}
             {library.status === 'checking' ? (
               <div className="checking-card">
                 <div className="spinner" />
@@ -393,26 +693,46 @@ export const App: React.FC = () => {
       </main>
 
       <footer className="app-footer">
-        <span>Local Quran Read-Along Player · 100% Offline · Auto-Save Active</span>
+        <span>
+          Quran Read-Along Player ·{' '}
+          {mode === 'quran'
+            ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
+            : '100% Offline Local Video Mode · Auto-Save Active'}
+        </span>
       </footer>
 
-      <PlaylistDrawer
-        open={playlistOpen}
-        tracks={library.tracks}
-        activeFileName={activeTrackFileName}
-        bookmarkedFileName={progress?.fileName ?? null}
-        completedFiles={completedFiles}
-        fileProgressMap={fileProgressMap}
-        folderName={library.folderName}
-        onClose={() => setPlaylistOpen(false)}
-        onSelectTrack={handleSelectTrack}
-        onToggleCompleted={handleToggleCompleted}
-        onRefreshLibrary={() => void library.refreshLibrary()}
-        onChangeFolder={() => void handleChangeFolder()}
-      />
+      {mode === 'quran' ? (
+        <QuranSurahDrawer
+          open={playlistOpen}
+          surahs={surahs}
+          activeSurahNumber={activeSurahNumber}
+          bookmarkedSurahNumber={quranProgress?.surahNumber ?? null}
+          completedSurahs={quranCompletedSurahs}
+          surahProgressMap={surahProgressMap}
+          onClose={() => setPlaylistOpen(false)}
+          onSelectSurah={handleSelectSurah}
+          onToggleCompleted={handleToggleSurahCompleted}
+        />
+      ) : (
+        <PlaylistDrawer
+          open={playlistOpen}
+          tracks={library.tracks}
+          activeFileName={activeTrackFileName}
+          bookmarkedFileName={progress?.fileName ?? null}
+          completedFiles={completedFiles}
+          fileProgressMap={fileProgressMap}
+          folderName={library.folderName}
+          onClose={() => setPlaylistOpen(false)}
+          onSelectTrack={handleSelectTrack}
+          onToggleCompleted={handleToggleCompleted}
+          onRefreshLibrary={() => void library.refreshLibrary()}
+          onChangeFolder={() => void handleChangeFolder()}
+        />
+      )}
 
       <KeyboardShortcutsModal
         open={shortcutsOpen}
+        mode={mode}
         onClose={() => setShortcutsOpen(false)}
       />
     </div>
