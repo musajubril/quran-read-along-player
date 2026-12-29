@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module';
-
-const require = createRequire(import.meta.url);
-const webpush = require('web-push') as typeof import('web-push');
+import { sendNotification, setVapidDetails } from 'web-push';
 
 interface PushSubscriptionPayload {
   endpoint: string;
@@ -60,7 +57,7 @@ export default async function handler(
   }
 
   try {
-    webpush.setVapidDetails(subject, publicKey, privateKey);
+    setVapidDetails(subject, publicKey, privateKey);
 
     const payload = JSON.stringify({
       title: req.body?.title || 'Before-Sleep Sunnah Reminder',
@@ -70,7 +67,7 @@ export default async function handler(
       url: req.body?.url || '/?view=night-sunnah',
     });
 
-    await webpush.sendNotification(subscription, payload);
+    await sendNotification(subscription, payload);
     res.status(200).json({ ok: true });
   } catch (err) {
     res.status(500).json({
