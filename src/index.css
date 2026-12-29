@@ -1,3 +1,23 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #ffffff;
+  --color-foreground: #162e2f;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #162e2f;
+  --color-primary: #1c4e4f;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f3ecde;
+  --color-secondary-foreground: #153c3d;
+  --color-muted: #f3ecde;
+  --color-muted-foreground: #6e8182;
+  --color-accent: #e3f0ef;
+  --color-accent-foreground: #153c3d;
+  --color-border: #e7dfd0;
+  --color-input: #d7ccb8;
+  --color-ring: #256465;
+}
+
 /* ==========================================================================
    Local Quran Read-Along Player — Warm Parchment & Deep Emerald Theme
    100% Offline · Zero External Fonts/Assets · Distraction-Free Study UI
@@ -76,8 +96,8 @@ input {
   font-family: inherit;
 }
 
-button:focus-visible,
-input:focus-visible {
+button:not([data-slot]):focus-visible,
+input:not([data-slot]):focus-visible {
   outline: 2px solid var(--teal-700);
   outline-offset: 2px;
 }
@@ -741,6 +761,7 @@ code {
 .search-icon {
   position: absolute;
   left: 11px;
+  z-index: 1;
   color: var(--text-muted);
   pointer-events: none;
 }
@@ -2025,13 +2046,30 @@ code {
   white-space: nowrap;
 }
 
-.ayah-translation {
+.ayah-transliteration {
   margin: 14px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--border-light);
-  font-size: 0.96rem;
+  font-size: 0.98rem;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--teal-800);
+}
+
+.ayah-translation {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 0.94rem;
   line-height: 1.65;
   color: var(--text-secondary);
+}
+
+.ayah-translation-standalone {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-light);
 }
 
 .mushaf-bottom-nav {

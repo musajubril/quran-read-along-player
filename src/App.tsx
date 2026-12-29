@@ -66,6 +66,9 @@ export const App: React.FC = () => {
   const [quranPlaybackRate, setQuranPlaybackRate] = useState<PlaybackSpeed>(
     () => loadQuranProgress()?.playbackRate ?? 1
   );
+  const [showTransliteration, setShowTransliteration] = useState<boolean>(
+    () => loadQuranProgress()?.showTransliteration ?? true
+  );
   const [showTranslation, setShowTranslation] = useState<boolean>(
     () => loadQuranProgress()?.showTranslation ?? true
   );
@@ -169,6 +172,14 @@ export const App: React.FC = () => {
     [updateQuranPrefs]
   );
 
+  const handleToggleTransliteration = useCallback(() => {
+    setShowTransliteration((prev) => {
+      const next = !prev;
+      updateQuranPrefs({ showTransliteration: next });
+      return next;
+    });
+  }, [updateQuranPrefs]);
+
   const handleToggleTranslation = useCallback(() => {
     setShowTranslation((prev) => {
       const next = !prev;
@@ -231,6 +242,7 @@ export const App: React.FC = () => {
           ayahNumberInSurah,
           totalAyahs,
           playbackRate: quranPlaybackRate,
+          showTransliteration,
           showTranslation,
           arabicFontSize,
           completedSurahs: prev?.completedSurahs ?? [],
@@ -240,7 +252,7 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+    [selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
   );
 
   const handleSurahCompleted = useCallback(
@@ -263,6 +275,7 @@ export const App: React.FC = () => {
           ayahNumberInSurah: nextSurah ? 1 : prev?.totalAyahs ?? 1,
           totalAyahs: nextSurah ? nextSurah.numberOfAyahs : prev?.totalAyahs ?? 1,
           playbackRate: quranPlaybackRate,
+          showTransliteration,
           showTranslation,
           arabicFontSize,
           completedSurahs: merged,
@@ -272,7 +285,7 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [surahs, selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+    [surahs, selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
   );
 
   const handleToggleSurahCompleted = useCallback(
@@ -294,6 +307,7 @@ export const App: React.FC = () => {
           ayahNumberInSurah: prev?.ayahNumberInSurah ?? 1,
           totalAyahs: prev?.totalAyahs ?? target?.numberOfAyahs ?? 1,
           playbackRate: prev?.playbackRate ?? quranPlaybackRate,
+          showTransliteration: prev?.showTransliteration ?? showTransliteration,
           showTranslation: prev?.showTranslation ?? showTranslation,
           arabicFontSize: prev?.arabicFontSize ?? arabicFontSize,
           completedSurahs: nextCompleted,
@@ -303,7 +317,7 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [surahs, selectedReciterId, quranPlaybackRate, showTranslation, arabicFontSize]
+    [surahs, selectedReciterId, quranPlaybackRate, showTransliteration, showTranslation, arabicFontSize]
   );
 
   const handleResetQuranProgress = useCallback(() => {
@@ -578,11 +592,13 @@ export const App: React.FC = () => {
               playbackSessionId={quranSessionId}
               reciterId={selectedReciterId}
               playbackRate={quranPlaybackRate}
+              showTransliteration={showTransliteration}
               showTranslation={showTranslation}
               arabicFontSize={arabicFontSize}
               isCompleted={quranCompletedSurahs.includes(activeSurahNumber)}
               onReciterChange={handleSelectReciter}
               onPlaybackRateChange={handleQuranRateChange}
+              onToggleTransliteration={handleToggleTransliteration}
               onToggleTranslation={handleToggleTranslation}
               onFontSizeChange={handleFontSizeChange}
               onSaveAyahProgress={handleSaveQuranAyahProgress}

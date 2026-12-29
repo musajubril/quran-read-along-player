@@ -8,6 +8,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import type { FileProgressMap, VideoTrack } from '../types';
 import { formatTime, getProgressPercent } from '../utils/format';
 
@@ -117,9 +118,9 @@ export const PlaylistDrawer: React.FC<PlaylistDrawerProps> = ({
         <div className="drawer-tools">
           <div className="search-input-wrap">
             <Search size={15} className="search-icon" />
-            <input
+            <Input
               type="search"
-              className="search-input"
+              className="pl-9"
               placeholder="Search Surah by name or number..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}

@@ -7,6 +7,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import type { FileProgressMap, VideoTrack } from '../types';
 import { formatTime, getProgressPercent } from '../utils/format';
 
@@ -74,9 +75,9 @@ export const SurahLibraryGrid: React.FC<SurahLibraryGridProps> = ({
         <div className="library-header-controls">
           <div className="search-input-wrap search-input-sm">
             <Search size={15} className="search-icon" />
-            <input
+            <Input
               type="search"
-              className="search-input"
+              className="pl-9"
               placeholder="Find a Surah..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

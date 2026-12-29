@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BookA,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -22,6 +23,13 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
   FEATURED_RECITERS,
@@ -44,11 +52,13 @@ interface QuranReadAlongPlayerProps {
   playbackSessionId: number;
   reciterId: string;
   playbackRate: PlaybackSpeed;
+  showTransliteration: boolean;
   showTranslation: boolean;
   arabicFontSize: QuranReadingProgress['arabicFontSize'];
   isCompleted: boolean;
   onReciterChange: (reciterId: string) => void;
   onPlaybackRateChange: (rate: PlaybackSpeed) => void;
+  onToggleTransliteration: () => void;
   onToggleTranslation: () => void;
   onFontSizeChange: (size: QuranReadingProgress['arabicFontSize']) => void;
   onSaveAyahProgress: (
@@ -79,11 +89,13 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   playbackSessionId,
   reciterId,
   playbackRate,
+  showTransliteration,
   showTranslation,
   arabicFontSize,
   isCompleted,
   onReciterChange,
   onPlaybackRateChange,
+  onToggleTransliteration,
   onToggleTranslation,
   onFontSizeChange,
   onSaveAyahProgress,
@@ -664,12 +676,25 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
             ))}
           </div>
 
+          {/* Transliteration toggle */}
+          <button
+            type="button"
+            className={`btn-sm ${showTransliteration ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={onToggleTransliteration}
+            title="Toggle phonetic Latin transliteration"
+            aria-pressed={showTransliteration}
+          >
+            <BookA size={15} />
+            <span>Transliteration</span>
+          </button>
+
           {/* Translation toggle */}
           <button
             type="button"
             className={`btn-sm ${showTranslation ? 'btn-primary' : 'btn-secondary'}`}
             onClick={onToggleTranslation}
             title="Toggle Sahih International English translation"
+            aria-pressed={showTranslation}
           >
             <Languages size={15} />
             <span>Translation</span>
@@ -815,8 +840,20 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                       </span>
                     </p>
 
+                    {showTransliteration && ayah.transliterationText && (
+                      <p className="ayah-transliteration">{ayah.transliterationText}</p>
+                    )}
+
                     {showTranslation && ayah.translationText && (
-                      <p className="ayah-translation">{ayah.translationText}</p>
+                      <p
+                        className={`ayah-translation ${
+                          !showTransliteration || !ayah.transliterationText
+                            ? 'ayah-translation-standalone'
+                            : ''
+                        }`}
+                      >
+                        {ayah.translationText}
+                      </p>
                     )}
                   </div>
                 );
@@ -932,24 +969,33 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
 
           {/* Reciter + Speed + A-B Ayah Loop */}
           <div className="controls-group controls-study">
-            <label className="dock-reciter-wrap" title="Switch Reciter">
-              <Headphones size={14} className="control-prefix-icon" />
-              <select
-                className="dock-reciter-select"
+            <div className="flex items-center gap-1.5" title="Switch Reciter">
+              <Select
                 value={reciterId}
-                onChange={(e) => {
-                  onReciterChange(e.target.value);
+                onValueChange={(value) => {
+                  onReciterChange(value);
                   showToast('Switched reciter');
                 }}
-                aria-label="Switch Reciter"
               >
-                {FEATURED_RECITERS.map((r) => (
-                  <option key={r.identifier} value={r.identifier}>
-                    {r.englishName}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger
+                  size="sm"
+                  className="w-[190px] bg-[#f3ecde] border-[#e7dfd0] text-[#153c3d] font-semibold"
+                  aria-label="Switch Reciter"
+                >
+                  <span className="flex items-center gap-1.5 truncate">
+                    <Headphones size={13} className="shrink-0 text-[#4c6263]" />
+                    <SelectValue placeholder="Reciter" />
+                  </span>
+                </SelectTrigger>
+                <SelectContent side="top" align="start">
+                  {FEATURED_RECITERS.map((r) => (
+                    <SelectItem key={r.identifier} value={r.identifier}>
+                      {r.englishName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="segmented-control" role="group" aria-label="Playback speed">
               <span className="control-prefix-icon" title="Pitch-preserved speed">

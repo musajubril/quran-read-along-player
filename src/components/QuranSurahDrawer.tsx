@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Play, Search, X } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import type { SurahProgressMap, SurahSummary } from '../types/quran';
 
 interface QuranSurahDrawerProps {
@@ -90,9 +91,9 @@ export const QuranSurahDrawer: React.FC<QuranSurahDrawerProps> = ({
         <div className="drawer-tools">
           <div className="search-input-wrap">
             <Search size={15} className="search-icon" />
-            <input
+            <Input
               type="search"
-              className="search-input"
+              className="pl-9"
               placeholder="Search Surah by name or number..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}

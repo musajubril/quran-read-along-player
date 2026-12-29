@@ -9,6 +9,14 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { FEATURED_RECITERS } from '../services/quranApi';
 import type { SurahProgressMap, SurahSummary } from '../types/quran';
 
@@ -82,21 +90,28 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
           </div>
         </div>
 
-        <label className="reciter-select-wrap">
-          <span className="sr-only">Choose Quran Reciter</span>
-          <select
-            className="reciter-select"
-            value={selectedReciterId}
-            onChange={(e) => onSelectReciter(e.target.value)}
-            aria-label="Choose Quran Reciter"
-          >
-            {FEATURED_RECITERS.map((r) => (
-              <option key={r.identifier} value={r.identifier}>
-                {r.englishName} — {r.arabicName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="reciter-select-wrap">
+          <Select value={selectedReciterId} onValueChange={onSelectReciter}>
+            <SelectTrigger
+              className="h-10 w-full bg-[#fffdf9] border-[#d7ccb8] text-[#153c3d] font-semibold"
+              aria-label="Choose Quran Reciter"
+            >
+              <SelectValue placeholder="Select a reciter" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {FEATURED_RECITERS.map((r) => (
+                <SelectItem key={r.identifier} value={r.identifier}>
+                  <span className="flex items-center justify-between gap-3">
+                    <span>{r.englishName}</span>
+                    <span className="text-xs text-muted-foreground" dir="rtl" lang="ar">
+                      {r.arabicName}
+                    </span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Header & Search */}
@@ -112,9 +127,9 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
         <div className="library-header-controls">
           <div className="search-input-wrap search-input-sm">
             <Search size={15} className="search-icon" />
-            <input
+            <Input
               type="search"
-              className="search-input"
+              className="pl-9"
               placeholder="Search Surah or number..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}

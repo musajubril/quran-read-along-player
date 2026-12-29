@@ -65,6 +65,8 @@ export function loadQuranProgress(): QuranReadingProgress | null {
         ALLOWED_SPEEDS.includes(parsed.playbackRate as PlaybackSpeed)
           ? (parsed.playbackRate as PlaybackSpeed)
           : 1,
+      showTransliteration:
+        typeof parsed.showTransliteration === 'boolean' ? parsed.showTransliteration : true,
       showTranslation:
         typeof parsed.showTranslation === 'boolean' ? parsed.showTranslation : true,
       arabicFontSize:

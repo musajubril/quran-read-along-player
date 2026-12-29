@@ -2,7 +2,7 @@ import type { QuranAyah, QuranReciter, SurahDetail, SurahSummary } from '../type
 
 const API_BASE = 'https://api.alquran.cloud/v1';
 const SURAH_LIST_CACHE_KEY = 'quran_api_surah_list_v1';
-const SURAH_TEXT_CACHE_PREFIX = 'quran_api_surah_text_v1_';
+const SURAH_TEXT_CACHE_PREFIX = 'quran_api_surah_text_v2_';
 
 /**
  * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud & Islamic Network CDN.
@@ -200,6 +200,7 @@ interface CachedSurahBase {
     number: number;
     numberInSurah: number;
     arabicText: string;
+    transliterationText: string;
     translationText: string;
     juz: number;
     page: number;
@@ -275,7 +276,7 @@ export async function fetchSurahDetail(
     // Fallback to fresh API fetch
   }
 
-  const url = `${API_BASE}/surah/${surahNumber}/editions/quran-uthmani,en.sahih,${encodeURIComponent(
+  const url = `${API_BASE}/surah/${surahNumber}/editions/quran-uthmani,en.transliteration,en.sahih,${encodeURIComponent(
     reciterId
   )}`;
   const response = await fetch(url);
@@ -289,8 +290,9 @@ export async function fetchSurahDetail(
   };
 
   const arabicBlock = json.data.find((d) => d.edition.identifier === 'quran-uthmani') ?? json.data[0];
-  const englishBlock = json.data.find((d) => d.edition.identifier === 'en.sahih') ?? json.data[1];
-  const audioBlock = json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[2];
+  const translitBlock = json.data.find((d) => d.edition.identifier === 'en.transliteration');
+  const englishBlock = json.data.find((d) => d.edition.identifier === 'en.sahih');
+  const audioBlock = json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[json.data.length - 1];
 
   const surah: SurahSummary = {
     number: arabicBlock.number,
@@ -302,6 +304,7 @@ export async function fetchSurahDetail(
   };
 
   const ayahs: QuranAyah[] = arabicBlock.ayahs.map((a, idx) => {
+    const tr = translitBlock?.ayahs[idx];
     const en = englishBlock?.ayahs[idx];
     const au = audioBlock?.ayahs[idx];
     const fallbackUrls = buildAudioUrls(reciterId, a.number);
@@ -310,7 +313,8 @@ export async function fetchSurahDetail(
       number: a.number,
       numberInSurah: a.numberInSurah,
       arabicText: cleanArabicText(a.text, surahNumber, a.numberInSurah),
-      translationText: en?.text ?? '',
+      transliterationText: tr?.text?.trim() ?? '',
+      translationText: en?.text?.trim() ?? '',
       audioUrl: au?.audio || fallbackUrls.primary,
       audioFallbacks:
         au?.audioSecondary && au.audioSecondary.length > 0
@@ -325,14 +329,25 @@ export async function fetchSurahDetail(
   try {
     const toCache: CachedSurahBase = {
       surah,
-      ayahs: ayahs.map(({ number, numberInSurah, arabicText, translationText, juz, page }) => ({
-        number,
-        numberInSurah,
-        arabicText,
-        translationText,
-        juz,
-        page,
-      })),
+      ayahs: ayahs.map(
+        ({
+          number,
+          numberInSurah,
+          arabicText,
+          transliterationText,
+          translationText,
+          juz,
+          page,
+        }) => ({
+          number,
+          numberInSurah,
+          arabicText,
+          transliterationText,
+          translationText,
+          juz,
+          page,
+        })
+      ),
     };
     localStorage.setItem(`${SURAH_TEXT_CACHE_PREFIX}${surahNumber}`, JSON.stringify(toCache));
   } catch {

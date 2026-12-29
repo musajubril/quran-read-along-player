@@ -25,6 +25,8 @@ export interface QuranAyah {
   numberInSurah: number;
   /** Uthmani Arabic script text */
   arabicText: string;
+  /** Latin phonetic transliteration */
+  transliterationText: string;
   /** English Sahih International translation */
   translationText: string;
   /** Primary MP3 URL */
@@ -50,6 +52,7 @@ export interface QuranReadingProgress {
   ayahNumberInSurah: number;
   totalAyahs: number;
   playbackRate: PlaybackSpeed;
+  showTransliteration: boolean;
   showTranslation: boolean;
   arabicFontSize: 'sm' | 'md' | 'lg' | 'xl';
   completedSurahs: number[];

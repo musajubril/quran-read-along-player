@@ -1,11 +1,11 @@
 # Quran Read-Along Player
 
 > **Live App:** [https://quran-read-along-player.vercel.app](https://quran-read-along-player.vercel.app)
-> **Tech Stack:** React 19 · TypeScript · Vite 6 · AlQuran.cloud API · File System Access API · IndexedDB · Screen Wake Lock API · PWA
+> **Tech Stack:** React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn/ui (Radix Select & Input) · AlQuran.cloud API · File System Access API · IndexedDB · Screen Wake Lock API · PWA
 
 A **distraction-free Quran read-along player** built for Quran students and educators—combining two complete reading experiences in one lightweight PWA:
 
-1. **Built-In Quran & Reciters Mode *(Instant — No Downloads Required)*:** Browse all **114 Surahs** in crisp **Arabic Uthmani script** (with toggleable Sahih International English translation), pick from **16 renowned reciters**, and read along with live ayah-by-ayah audio highlighting, auto-scroll, A-B ayah looping, and automatic progress resume.
+1. **Built-In Quran & Reciters Mode *(Instant — No Downloads Required)*:** Browse all **114 Surahs** in crisp **Arabic Uthmani script** with toggleable **Latin Transliteration** and **Sahih International English Translation**, pick from **16 renowned reciters**, and read along with live ayah-by-ayah audio highlighting, auto-scroll, A-B ayah looping, and automatic progress resume.
 2. **Local Videos Mode *(100% Offline — Zero Hosting Cost)*:** Play locally stored audio-visual Quran `.mp4` read-along videos directly from your PC drive via the **File System Access API** and **IndexedDB** with zero cloud uploads, one-click folder unlock, and a 3-second rewind buffer on resume.
 
 ---
@@ -25,7 +25,7 @@ A **distraction-free Quran read-along player** built for Quran students and educ
 - **Synced Arabic Uthmani Mushaf View:**
   - Ornate Surah header + centered Bismillah banner (`بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ`) with traditional Arabic-Indic verse numerals (`﴿١﴾`, `﴿٢﴾`, ...).
   - Live illuminated **active Ayah highlighting** and toggleable **Auto-Scroll** synchronized to the reciter's ayah-by-ayah MP3 stream (with background next-ayah preloading and automatic 64kbps fallback).
-  - Click any Ayah to jump straight to it; toggle **English Translation** on/off; adjust Arabic font size (`S` / `M` / `L` / `XL`).
+  - Click any Ayah to jump straight to it; toggle **Transliteration** and **English Translation** independently; adjust Arabic font size (`S` / `M` / `L` / `XL`).
 - **A-B Ayah Memorization Loop:** Set Start (`A`) and End (`B`) on any single Ayah (`A = B`) or range of Ayahs (`A..B`) to repeat continuously for Hifz or Tajweed practice.
 - **Offline Text Caching:** Surah directory and opened Surah Arabic/English texts are cached in `localStorage` and the PWA Service Worker for instant reload.
 
@@ -95,6 +95,7 @@ Files are automatically sorted with natural numeric sorting (`localeCompare(b, u
   "ayahNumberInSurah": 255,
   "totalAyahs": 286,
   "playbackRate": 1,
+  "showTransliteration": true,
   "showTranslation": true,
   "arabicFontSize": "md",
   "completedSurahs": [1],
