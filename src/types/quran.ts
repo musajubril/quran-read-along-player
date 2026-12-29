@@ -1,3 +1,4 @@
+import type { ArabicFontId } from '../data/arabicFonts';
 import type { PlaybackSpeed } from './index';
 
 export type AppMode = 'dashboard' | 'quran' | 'reels' | 'local';
@@ -55,6 +56,7 @@ export interface QuranReadingProgress {
   showTransliteration: boolean;
   showTranslation: boolean;
   arabicFontSize: 'sm' | 'md' | 'lg' | 'xl';
+  arabicFont?: ArabicFontId;
   completedSurahs: number[];
   updatedAt: number;
 }

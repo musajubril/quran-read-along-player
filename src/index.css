@@ -3433,3 +3433,226 @@ code {
 :root[data-theme='dark'] .icon-undone {
   color: #4f6769;
 }
+
+/* ==========================================================================
+   Phase C — Auth Modal, Bedtime Push Reminders & PWA Focus Lock-In
+   ========================================================================== */
+
+.account-chip {
+  max-width: 170px;
+}
+
+.account-chip-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-sync-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px dashed var(--border-medium);
+  background: transparent;
+  color: var(--teal-800);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.dash-sync-cta:hover {
+  background: var(--teal-100);
+  border-color: var(--teal-700);
+}
+
+.auth-modal-card {
+  width: min(440px, 100%);
+}
+
+.auth-modal-sub {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.auth-tabs {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-success-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--emerald-100);
+  color: var(--emerald-600);
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+/* Bedtime Reminders & Focus Lock-In Grid */
+.reminders-focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.reminder-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reminder-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.streak-icon-focus {
+  background: var(--emerald-100);
+  color: var(--emerald-600);
+}
+
+.reminder-controls-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.focus-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.reminder-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reminder-hint-note {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 9px 11px;
+  border-radius: 9px;
+}
+
+.focus-guide-box {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.focus-guide-title {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.focus-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.5;
+}
+
+/* Active Focus Lock-In Top Banner */
+.focus-lock-banner {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-medium);
+  box-shadow: var(--shadow-md);
+}
+
+.focus-lock-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.focus-lock-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.focus-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--teal-800);
+  background: var(--teal-100);
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+.focus-countdown {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.focus-mini-bar {
+  width: 130px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.focus-mini-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal-800), var(--emerald-500));
+  transition: width 300ms linear;
+}
+
+@media (max-width: 860px) {
+  .reminders-focus-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .focus-config-grid {
+    grid-template-columns: 1fr;
+  }
+}

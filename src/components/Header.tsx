@@ -2,12 +2,15 @@ import React from 'react';
 import {
   BookOpen,
   Clapperboard,
+  Cloud,
   Download,
   Film,
   FolderOpen,
   Keyboard,
   LayoutDashboard,
   ListVideo,
+  LogIn,
+  LogOut,
   Moon,
   Sparkles,
   Sun,
@@ -22,6 +25,10 @@ interface HeaderProps {
   onModeChange: (mode: AppMode) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  userEmail: string | null;
+  isSyncingCloud: boolean;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
   todayHasanat: number;
   folderName: string | null;
   trackCount: number;
@@ -39,6 +46,10 @@ export const Header: React.FC<HeaderProps> = ({
   onModeChange,
   theme,
   onToggleTheme,
+  userEmail,
+  isSyncingCloud,
+  onOpenAuth,
+  onSignOut,
   todayHasanat,
   folderName,
   trackCount,
@@ -179,6 +190,29 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Keyboard size={17} />
           </button>
+
+          {userEmail ? (
+            <button
+              type="button"
+              className="btn-secondary btn-sm account-chip"
+              onClick={onSignOut}
+              title={`Signed in as ${userEmail} — Click to sign out`}
+            >
+              <Cloud size={14} className={isSyncingCloud ? 'animate-pulse' : ''} />
+              <span className="account-chip-email">{userEmail.split('@')[0]}</span>
+              <LogOut size={13} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn-primary btn-sm"
+              onClick={onOpenAuth}
+              title="Sign in to sync Hasanat, streaks & bedtime reminders across devices"
+            >
+              <LogIn size={14} />
+              <span>Sign In</span>
+            </button>
+          )}
 
           {canInstallPwa && (
             <button

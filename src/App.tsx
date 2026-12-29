@@ -1,6 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { AuthModal } from './components/AuthModal';
 import { ContinueReadingHero } from './components/ContinueReadingHero';
 import { DashboardView } from './components/DashboardView';
+import { FocusLockOverlay } from './components/FocusLockOverlay';
 import { FolderConnectCard } from './components/FolderConnectCard';
 import { Header } from './components/Header';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
@@ -13,15 +16,33 @@ import { QuranSurahDrawer } from './components/QuranSurahDrawer';
 import { ReadAlongPlayer } from './components/ReadAlongPlayer';
 import { ReelStudio } from './components/ReelStudio';
 import { SurahLibraryGrid } from './components/SurahLibraryGrid';
+import {
+  DEFAULT_ARABIC_FONT_ID,
+  getArabicFont,
+  type ArabicFontId,
+} from './data/arabicFonts';
 import { type NightSunnahId } from './data/nightSunnah';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useTheme } from './hooks/useTheme';
+import { supabase } from './lib/supabase';
+import {
+  pushBookmarkToCloud,
+  pushDayLogToCloud,
+  pushProfileToCloud,
+  syncAndMergeOnSignIn,
+} from './services/cloudSync';
+import {
+  loadNightReminderPrefs,
+  saveNightReminderPrefs,
+  type NightReminderPrefs,
+} from './services/pushNotifications';
 import { DEFAULT_RECITER_ID, fetchSurahList } from './services/quranApi';
 import {
   computeDashboardMetrics,
   creditReadingActivity,
   loadDashboardState,
+  saveDashboardState,
   toggleNightSunnahItem,
   updateDashboardProfile,
   type DashboardProfile,
@@ -56,20 +77,30 @@ import type {
   SurahProgressMap,
   SurahSummary,
 } from './types/quran';
+import { getLocalDateKey } from './utils/hasanat';
 
 export const App: React.FC = () => {
   const library = useMediaLibrary();
   const pwa = usePwaInstall();
   const { theme, toggleTheme } = useTheme();
 
-  // Mode switcher: Dashboard | Quran & Reciters | Local Videos
+  // --- Supabase Auth & Cloud Sync State ---
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
+
+  // Mode switcher: Dashboard | Quran & Reciters | Reel Studio | Local Videos
   const [mode, setMode] = useState<AppMode>(() => loadSavedAppMode() ?? 'dashboard');
 
-  // --- Dashboard, Hasanat & Night Sunnah State ---
+  // --- Dashboard, Hasanat, Night Sunnah, Reminders & Focus Lock-In State ---
   const [dashboardState, setDashboardState] = useState<DashboardState>(() =>
     loadDashboardState()
   );
+  const [reminderPrefs, setReminderPrefs] = useState<NightReminderPrefs>(() =>
+    loadNightReminderPrefs()
+  );
   const [activeNightSunnahId, setActiveNightSunnahId] = useState<NightSunnahId | null>(null);
+  const [activeFocusMinutes, setActiveFocusMinutes] = useState<number | null>(null);
 
   const dashboardMetrics = useMemo(
     () => computeDashboardMetrics(dashboardState),
@@ -101,6 +132,9 @@ export const App: React.FC = () => {
   const [arabicFontSize, setArabicFontSize] = useState<
     QuranReadingProgress['arabicFontSize']
   >(() => loadQuranProgress()?.arabicFontSize ?? 'md');
+  const [arabicFont, setArabicFont] = useState<ArabicFontId>(
+    () => loadQuranProgress()?.arabicFont ?? DEFAULT_ARABIC_FONT_ID
+  );
   const [activeSurahNumber, setActiveSurahNumber] = useState<number | null>(null);
   const [quranInitialAyah, setQuranInitialAyah] = useState<number>(1);
   const [quranAutoPlay, setQuranAutoPlay] = useState<boolean>(false);
@@ -124,12 +158,122 @@ export const App: React.FC = () => {
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [bannerNotice, setBannerNotice] = useState<string | null>(null);
 
+  // Refs for latest state during cloud merge
+  const dashboardStateRef = useRef(dashboardState);
+  const quranProgressRef = useRef(quranProgress);
+  const surahMapRef = useRef(surahProgressMap);
+  const arabicFontRef = useRef(arabicFont);
+  dashboardStateRef.current = dashboardState;
+  quranProgressRef.current = quranProgress;
+  surahMapRef.current = surahProgressMap;
+  arabicFontRef.current = arabicFont;
+
   const showNotice = useCallback((message: string) => {
     setBannerNotice(message);
     window.setTimeout(() => {
       setBannerNotice((prev) => (prev === message ? null : prev));
-    }, 4000);
+    }, 4500);
   }, []);
+
+  // Apply chosen Arabic calligraphy font globally via CSS variable
+  useEffect(() => {
+    const fontOpt = getArabicFont(arabicFont);
+    document.documentElement.style.setProperty('--font-arabic', fontOpt.cssFamily);
+  }, [arabicFont]);
+
+  // Handle deep-link URLs from Bedtime Push Notifications or iOS/Android Shortcuts
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get('view');
+    if (view === 'night-sunnah') {
+      setMode('dashboard');
+      setActiveNightSunnahId('ayatul-kursi');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (view === 'reels') {
+      setMode('reels');
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  // Supabase Auth session hydration & two-way cloud merge on sign-in
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+
+    const handleUserSignedIn = async (user: User) => {
+      setIsSyncingCloud(true);
+      try {
+        const metaName =
+          (user.user_metadata?.display_name as string | undefined) ||
+          user.email?.split('@')[0] ||
+          'Reader';
+
+        const merged = await syncAndMergeOnSignIn(
+          user.id,
+          metaName,
+          dashboardStateRef.current,
+          quranProgressRef.current,
+          surahMapRef.current,
+          arabicFontRef.current
+        );
+
+        if (!active || !merged) return;
+
+        saveDashboardState(merged.dashboardState);
+        setDashboardState(merged.dashboardState);
+
+        if (merged.quranProgress) {
+          saveQuranProgress(merged.quranProgress);
+          setQuranProgress(merged.quranProgress);
+          setSelectedReciterId(merged.quranProgress.reciterId);
+          setQuranPlaybackRate(merged.quranProgress.playbackRate);
+          setShowTransliteration(merged.quranProgress.showTransliteration);
+          setShowTranslation(merged.quranProgress.showTranslation);
+          setArabicFontSize(merged.quranProgress.arabicFontSize);
+        }
+
+        setSurahProgressMap(merged.surahProgressMap);
+        setArabicFont(merged.arabicFont);
+
+        saveNightReminderPrefs(merged.reminderSettings);
+        setReminderPrefs(merged.reminderSettings);
+      } catch {
+        // Keep local data untouched if offline
+      } finally {
+        if (active) setIsSyncingCloud(false);
+      }
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const user = data.session?.user ?? null;
+      setAuthUser(user);
+      if (user) {
+        void handleUserSignedIn(user);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      const user = session?.user ?? null;
+      setAuthUser(user);
+      if (user) {
+        void handleUserSignedIn(user);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setAuthUser(null);
+    showNotice('Signed out. Your progress remains saved locally on this device.');
+  }, [showNotice]);
 
   // Load 114-Surah index (cached locally after first load)
   const loadSurahDirectory = useCallback(async () => {
@@ -162,30 +306,85 @@ export const App: React.FC = () => {
   }, []);
 
   // =========================================================================
-  // Dashboard, Hasanat & Night Sunnah Handlers
+  // Dashboard, Hasanat, Night Sunnah, Reminders & Focus Lock-In Handlers
   // =========================================================================
 
-  const handleCreditAyahLetters = useCallback((letters: number) => {
-    setDashboardState((prev) => creditReadingActivity(prev, letters, 1));
-  }, []);
+  const handleCreditAyahLetters = useCallback(
+    (letters: number) => {
+      setDashboardState((prev) => {
+        const next = creditReadingActivity(prev, letters, 1);
+        const todayLog = next.logsByDate[getLocalDateKey()];
+        if (authUser && todayLog) {
+          void pushDayLogToCloud(authUser.id, todayLog);
+        }
+        return next;
+      });
+    },
+    [authUser]
+  );
 
-  const handleUpdateProfile = useCallback((patch: Partial<DashboardProfile>) => {
-    setDashboardState((prev) => updateDashboardProfile(prev, patch));
-  }, []);
+  const handleUpdateProfile = useCallback(
+    (patch: Partial<DashboardProfile>) => {
+      setDashboardState((prev) => {
+        const next = updateDashboardProfile(prev, patch);
+        if (authUser) {
+          void pushProfileToCloud(authUser.id, {
+            display_name: next.profile.displayName,
+            daily_hasanat_goal: next.profile.dailyHasanatGoal,
+            night_goal_preset: next.profile.nightGoalPreset,
+          });
+        }
+        return next;
+      });
+    },
+    [authUser]
+  );
 
-  const handleToggleNightItem = useCallback((itemId: NightSunnahId) => {
-    setDashboardState((prev) =>
-      toggleNightSunnahItem(prev, itemId, { creditEstimatedHasanat: true })
-    );
-  }, []);
+  const handleToggleNightItem = useCallback(
+    (itemId: NightSunnahId) => {
+      setDashboardState((prev) => {
+        const next = toggleNightSunnahItem(prev, itemId, { creditEstimatedHasanat: true });
+        const todayLog = next.logsByDate[getLocalDateKey()];
+        if (authUser && todayLog) {
+          void pushDayLogToCloud(authUser.id, todayLog);
+        }
+        return next;
+      });
+    },
+    [authUser]
+  );
 
   const handleNightItemAudioProgress = useCallback(
     (itemId: NightSunnahId, incrementRepeat: boolean) => {
-      setDashboardState((prev) =>
-        toggleNightSunnahItem(prev, itemId, { incrementRepeat })
-      );
+      setDashboardState((prev) => {
+        const next = toggleNightSunnahItem(prev, itemId, { incrementRepeat });
+        const todayLog = next.logsByDate[getLocalDateKey()];
+        if (authUser && todayLog) {
+          void pushDayLogToCloud(authUser.id, todayLog);
+        }
+        return next;
+      });
     },
-    []
+    [authUser]
+  );
+
+  const handleUpdateReminderPrefs = useCallback(
+    (patch: Partial<NightReminderPrefs>) => {
+      setReminderPrefs((prev) => {
+        const next: NightReminderPrefs = { ...prev, ...patch };
+        saveNightReminderPrefs(next);
+        if (authUser) {
+          void pushProfileToCloud(authUser.id, {
+            night_reminder_enabled: next.enabled,
+            night_reminder_time: next.time,
+            timezone: next.timezone,
+            focus_duration_minutes: next.focusMinutes,
+          });
+        }
+        return next;
+      });
+    },
+    [authUser]
   );
 
   const handleStartNightSunnah = useCallback((startItemId?: NightSunnahId) => {
@@ -220,8 +419,9 @@ export const App: React.FC = () => {
     (reciterId: string) => {
       setSelectedReciterId(reciterId);
       updateQuranPrefs({ reciterId });
+      if (authUser) void pushProfileToCloud(authUser.id, { preferred_reciter: reciterId });
     },
-    [updateQuranPrefs]
+    [updateQuranPrefs, authUser]
   );
 
   const handleQuranRateChange = useCallback(
@@ -236,24 +436,36 @@ export const App: React.FC = () => {
     setShowTransliteration((prev) => {
       const next = !prev;
       updateQuranPrefs({ showTransliteration: next });
+      if (authUser) void pushProfileToCloud(authUser.id, { show_transliteration: next });
       return next;
     });
-  }, [updateQuranPrefs]);
+  }, [updateQuranPrefs, authUser]);
 
   const handleToggleTranslation = useCallback(() => {
     setShowTranslation((prev) => {
       const next = !prev;
       updateQuranPrefs({ showTranslation: next });
+      if (authUser) void pushProfileToCloud(authUser.id, { show_translation: next });
       return next;
     });
-  }, [updateQuranPrefs]);
+  }, [updateQuranPrefs, authUser]);
 
   const handleFontSizeChange = useCallback(
     (size: QuranReadingProgress['arabicFontSize']) => {
       setArabicFontSize(size);
       updateQuranPrefs({ arabicFontSize: size });
+      if (authUser) void pushProfileToCloud(authUser.id, { arabic_font_size: size });
     },
-    [updateQuranPrefs]
+    [updateQuranPrefs, authUser]
+  );
+
+  const handleArabicFontChange = useCallback(
+    (font: ArabicFontId) => {
+      setArabicFont(font);
+      updateQuranPrefs({ arabicFont: font });
+      if (authUser) void pushProfileToCloud(authUser.id, { arabic_font: font });
+    },
+    [updateQuranPrefs, authUser]
   );
 
   const openSurah = useCallback(
@@ -282,9 +494,24 @@ export const App: React.FC = () => {
   );
 
   const handleContinueQuran = useCallback(() => {
-    if (!quranProgress) return;
+    if (!quranProgress) {
+      openSurah(1, 1, true);
+      return;
+    }
     openSurah(quranProgress.surahNumber, quranProgress.ayahNumberInSurah, true);
   }, [quranProgress, openSurah]);
+
+  const handleStartFocusSession = useCallback(
+    (minutes: number, target: 'continue' | 'night-sunnah') => {
+      setActiveFocusMinutes(minutes);
+      if (target === 'night-sunnah') {
+        handleStartNightSunnah('ayatul-kursi');
+      } else {
+        handleContinueQuran();
+      }
+    },
+    [handleStartNightSunnah, handleContinueQuran]
+  );
 
   const handleSaveQuranAyahProgress = useCallback(
     (
@@ -309,10 +536,12 @@ export const App: React.FC = () => {
           showTransliteration,
           showTranslation,
           arabicFontSize,
+          arabicFont,
           completedSurahs: prev?.completedSurahs ?? [],
           updatedAt: Date.now(),
         };
         saveQuranProgress(next);
+        if (authUser) void pushBookmarkToCloud(authUser.id, next, nextMap);
         return next;
       });
     },
@@ -322,6 +551,8 @@ export const App: React.FC = () => {
       showTransliteration,
       showTranslation,
       arabicFontSize,
+      arabicFont,
+      authUser,
     ]
   );
 
@@ -348,10 +579,12 @@ export const App: React.FC = () => {
           showTransliteration,
           showTranslation,
           arabicFontSize,
+          arabicFont,
           completedSurahs: merged,
           updatedAt: Date.now(),
         };
         saveQuranProgress(next);
+        if (authUser) void pushBookmarkToCloud(authUser.id, next, surahMapRef.current);
         return next;
       });
     },
@@ -362,6 +595,8 @@ export const App: React.FC = () => {
       showTransliteration,
       showTranslation,
       arabicFontSize,
+      arabicFont,
+      authUser,
     ]
   );
 
@@ -387,10 +622,12 @@ export const App: React.FC = () => {
           showTransliteration: prev?.showTransliteration ?? showTransliteration,
           showTranslation: prev?.showTranslation ?? showTranslation,
           arabicFontSize: prev?.arabicFontSize ?? arabicFontSize,
+          arabicFont: prev?.arabicFont ?? arabicFont,
           completedSurahs: nextCompleted,
           updatedAt: Date.now(),
         };
         saveQuranProgress(next);
+        if (authUser) void pushBookmarkToCloud(authUser.id, next, surahMapRef.current);
         return next;
       });
     },
@@ -401,6 +638,8 @@ export const App: React.FC = () => {
       showTransliteration,
       showTranslation,
       arabicFontSize,
+      arabicFont,
+      authUser,
     ]
   );
 
@@ -640,26 +879,37 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
-      <Header
-        mode={mode}
-        onModeChange={handleModeChange}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        todayHasanat={dashboardMetrics.todayHasanat}
-        folderName={library.folderName}
-        trackCount={library.tracks.length}
-        completedCount={completedInLibraryCount}
-        canInstallPwa={pwa.canInstall}
-        onInstallPwa={() => void pwa.promptInstall()}
-        onChangeFolder={() => void handleChangeFolder()}
-        onTogglePlaylist={() => setPlaylistOpen(true)}
-        onToggleShortcuts={() => setShortcutsOpen(true)}
-        onGoHome={() => {
-          setActiveNightSunnahId(null);
-          setActiveSurahNumber(null);
-          setActiveTrackFileName(null);
-        }}
-      />
+      {activeFocusMinutes !== null ? (
+        <FocusLockOverlay
+          durationMinutes={activeFocusMinutes}
+          onExit={() => setActiveFocusMinutes(null)}
+        />
+      ) : (
+        <Header
+          mode={mode}
+          onModeChange={handleModeChange}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          userEmail={authUser?.email ?? null}
+          isSyncingCloud={isSyncingCloud}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onSignOut={() => void handleSignOut()}
+          todayHasanat={dashboardMetrics.todayHasanat}
+          folderName={library.folderName}
+          trackCount={library.tracks.length}
+          completedCount={completedInLibraryCount}
+          canInstallPwa={pwa.canInstall}
+          onInstallPwa={() => void pwa.promptInstall()}
+          onChangeFolder={() => void handleChangeFolder()}
+          onTogglePlaylist={() => setPlaylistOpen(true)}
+          onToggleShortcuts={() => setShortcutsOpen(true)}
+          onGoHome={() => {
+            setActiveNightSunnahId(null);
+            setActiveSurahNumber(null);
+            setActiveTrackFileName(null);
+          }}
+        />
+      )}
 
       <main className="app-main">
         {bannerNotice && (
@@ -679,10 +929,12 @@ export const App: React.FC = () => {
               showTransliteration={showTransliteration}
               showTranslation={showTranslation}
               arabicFontSize={arabicFontSize}
+              arabicFont={arabicFont}
               onReciterChange={handleSelectReciter}
               onPlaybackRateChange={handleQuranRateChange}
               onToggleTransliteration={handleToggleTransliteration}
               onToggleTranslation={handleToggleTranslation}
+              onArabicFontChange={handleArabicFontChange}
               onAyahCompleted={handleCreditAyahLetters}
               onNightItemProgress={handleNightItemAudioProgress}
               onBackDashboard={() => setActiveNightSunnahId(null)}
@@ -692,16 +944,27 @@ export const App: React.FC = () => {
               profile={dashboardState.profile}
               metrics={dashboardMetrics}
               quranProgress={quranProgress}
+              userId={authUser?.id ?? null}
+              userEmail={authUser?.email ?? null}
+              reminderPrefs={reminderPrefs}
               onContinueQuran={handleContinueQuran}
               onBrowseQuran={() => handleModeChange('quran')}
               onOpenReelStudio={() => handleModeChange('reels')}
+              onOpenAuth={() => setAuthModalOpen(true)}
               onStartNightSunnah={handleStartNightSunnah}
               onToggleNightItem={handleToggleNightItem}
               onUpdateProfile={handleUpdateProfile}
+              onUpdateReminderPrefs={handleUpdateReminderPrefs}
+              onStartFocusSession={handleStartFocusSession}
             />
           )
         ) : mode === 'reels' ? (
-          <ReelStudio surahs={surahs} defaultReciterId={selectedReciterId} />
+          <ReelStudio
+            surahs={surahs}
+            defaultReciterId={selectedReciterId}
+            arabicFont={arabicFont}
+            onArabicFontChange={handleArabicFontChange}
+          />
         ) : mode === 'quran' ? (
           activeSurahNumber !== null ? (
             <QuranReadAlongPlayer
@@ -714,12 +977,14 @@ export const App: React.FC = () => {
               showTransliteration={showTransliteration}
               showTranslation={showTranslation}
               arabicFontSize={arabicFontSize}
+              arabicFont={arabicFont}
               isCompleted={quranCompletedSurahs.includes(activeSurahNumber)}
               onReciterChange={handleSelectReciter}
               onPlaybackRateChange={handleQuranRateChange}
               onToggleTransliteration={handleToggleTransliteration}
               onToggleTranslation={handleToggleTranslation}
               onFontSizeChange={handleFontSizeChange}
+              onArabicFontChange={handleArabicFontChange}
               onSaveAyahProgress={handleSaveQuranAyahProgress}
               onAyahRecited={handleCreditAyahLetters}
               onSurahCompleted={handleSurahCompleted}
@@ -828,18 +1093,20 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      <footer className="app-footer">
-        <span>
-          Quran Read-Along Player ·{' '}
-          {mode === 'dashboard'
-            ? 'Hasanat Tracker · Streaks · Before-Sleep Sunnah Verses'
-            : mode === 'reels'
-              ? 'Quran Reel Studio · 9:16 Client-Side MP4 Export'
-              : mode === 'quran'
-                ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
-                : '100% Offline Local Video Mode · Auto-Save Active'}
-        </span>
-      </footer>
+      {activeFocusMinutes === null && (
+        <footer className="app-footer">
+          <span>
+            Quran Read-Along Player ·{' '}
+            {mode === 'dashboard'
+              ? 'Hasanat Tracker · Streaks · Before-Sleep Sunnah · Cloud Sync'
+              : mode === 'reels'
+                ? 'Quran Reel Studio · 9:16 Client-Side MP4 Export'
+                : mode === 'quran'
+                  ? 'AlQuran.cloud Uthmani Script & Synced Audio · Auto-Save Active'
+                  : '100% Offline Local Video Mode · Auto-Save Active'}
+          </span>
+        </footer>
+      )}
 
       {mode === 'local' ? (
         <PlaylistDrawer
@@ -875,6 +1142,8 @@ export const App: React.FC = () => {
         mode={mode === 'local' ? 'local' : 'quran'}
         onClose={() => setShortcutsOpen(false)}
       />
+
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 };

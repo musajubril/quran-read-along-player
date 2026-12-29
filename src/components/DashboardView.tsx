@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Circle,
   Clapperboard,
+  Cloud,
   Flame,
+  LogIn,
   Moon,
   Pencil,
   Play,
@@ -35,6 +37,7 @@ import {
   type NightSunnahGoalPreset,
 } from '../storage/dashboardStore';
 import type { QuranReadingProgress } from '../types/quran';
+import type { NightReminderPrefs } from '../services/pushNotifications';
 import {
   formatHasanat,
   formatHasanatCompact,
@@ -42,18 +45,25 @@ import {
   getTodayHijriDate,
   HASANAT_PER_LETTER,
 } from '../utils/hasanat';
+import { BedtimeReminderCard } from './BedtimeReminderCard';
 import { QuranContinueHero } from './QuranContinueHero';
 
 interface DashboardViewProps {
   profile: DashboardProfile;
   metrics: DashboardMetrics;
   quranProgress: QuranReadingProgress | null;
+  userId: string | null;
+  userEmail: string | null;
+  reminderPrefs: NightReminderPrefs;
   onContinueQuran: () => void;
   onBrowseQuran: () => void;
   onOpenReelStudio: () => void;
+  onOpenAuth: () => void;
   onStartNightSunnah: (startItemId?: NightSunnahId) => void;
   onToggleNightItem: (itemId: NightSunnahId) => void;
   onUpdateProfile: (patch: Partial<DashboardProfile>) => void;
+  onUpdateReminderPrefs: (patch: Partial<NightReminderPrefs>) => void;
+  onStartFocusSession: (minutes: number, target: 'continue' | 'night-sunnah') => void;
 }
 
 const DAILY_GOAL_OPTIONS = [
@@ -68,12 +78,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   profile,
   metrics,
   quranProgress,
+  userId,
+  userEmail,
+  reminderPrefs,
   onContinueQuran,
   onBrowseQuran,
   onOpenReelStudio,
+  onOpenAuth,
   onStartNightSunnah,
   onToggleNightItem,
   onUpdateProfile,
+  onUpdateReminderPrefs,
+  onStartFocusSession,
 }) => {
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState(profile.displayName);
@@ -106,6 +122,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <Calendar size={13} />
               <span>{hijriDate}</span>
             </span>
+            {userEmail ? (
+              <span className="completed-pill" title={`Synced to ${userEmail}`}>
+                <Cloud size={12} /> Cloud Synced
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="dash-sync-cta"
+                onClick={onOpenAuth}
+              >
+                <LogIn size={12} /> Sign in to sync across devices
+              </button>
+            )}
             {greeting.isNightWindow && !metrics.nightSunnahCompletedToday && (
               <span className="dash-night-alert-pill">
                 <Moon size={13} />
@@ -552,6 +581,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           })}
         </div>
       </section>
+
+      {/* Bedtime Web Push Reminders & PWA Soft Focus Lock-In */}
+      <BedtimeReminderCard
+        prefs={reminderPrefs}
+        userId={userId}
+        onUpdatePrefs={onUpdateReminderPrefs}
+        onStartFocusSession={onStartFocusSession}
+      />
     </div>
   );
 };

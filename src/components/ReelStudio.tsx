@@ -22,6 +22,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  ARABIC_FONT_OPTIONS,
+  type ArabicFontId,
+} from '../data/arabicFonts';
+import {
   getReelDimensions,
   REEL_THEMES,
   VIRAL_PASSAGE_PRESETS,
@@ -50,6 +54,8 @@ import {
 interface ReelStudioProps {
   surahs: SurahSummary[];
   defaultReciterId: string;
+  arabicFont: ArabicFontId;
+  onArabicFontChange: (font: ArabicFontId) => void;
 }
 
 const MAX_CLIP_AYAHS = 20;
@@ -57,6 +63,8 @@ const MAX_CLIP_AYAHS = 20;
 export const ReelStudio: React.FC<ReelStudioProps> = ({
   surahs,
   defaultReciterId,
+  arabicFont,
+  onArabicFontChange,
 }) => {
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -220,6 +228,7 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
       endAyah: clampedEnd,
       reciterName: reciter.englishName,
       themeId,
+      arabicFont,
       aspectRatio,
       showTranslation,
       showTransliteration,
@@ -233,6 +242,7 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
       clampedEnd,
       reciter.englishName,
       themeId,
+      arabicFont,
       aspectRatio,
       showTranslation,
       showTransliteration,
@@ -610,9 +620,38 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
             )}
           </div>
 
-          {/* 4. Format & Overlays */}
+          {/* 4. Format, Arabic Font & Overlays */}
           <div className="reel-field-group">
-            <h2 className="reel-group-title">4. Aspect Ratio & Overlays</h2>
+            <h2 className="reel-group-title">4. Aspect Ratio, Arabic Font & Overlays</h2>
+
+            <div className="reel-field">
+              <span className="dash-editor-label">Arabic Script Font</span>
+              <Select
+                value={arabicFont}
+                onValueChange={(v) => onArabicFontChange(v as ArabicFontId)}
+              >
+                <SelectTrigger className="w-full" aria-label="Arabic Font for Reel">
+                  <SelectValue placeholder="Choose Arabic Font" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ARABIC_FONT_OPTIONS.map((font) => (
+                    <SelectItem key={font.id} value={font.id}>
+                      <span className="flex items-center justify-between gap-3">
+                        <span>{font.label}</span>
+                        <span
+                          style={{ fontFamily: font.cssFamily }}
+                          className="text-sm text-muted-foreground"
+                          dir="rtl"
+                          lang="ar"
+                        >
+                          {font.arabicSample}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="filter-tabs" role="tablist" aria-label="Video Aspect Ratio">
               {(

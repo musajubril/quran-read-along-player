@@ -31,6 +31,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  ARABIC_FONT_OPTIONS,
+  type ArabicFontId,
+} from '../data/arabicFonts';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
   FEATURED_RECITERS,
@@ -57,12 +61,14 @@ interface QuranReadAlongPlayerProps {
   showTransliteration: boolean;
   showTranslation: boolean;
   arabicFontSize: QuranReadingProgress['arabicFontSize'];
+  arabicFont: ArabicFontId;
   isCompleted: boolean;
   onReciterChange: (reciterId: string) => void;
   onPlaybackRateChange: (rate: PlaybackSpeed) => void;
   onToggleTransliteration: () => void;
   onToggleTranslation: () => void;
   onFontSizeChange: (size: QuranReadingProgress['arabicFontSize']) => void;
+  onArabicFontChange: (font: ArabicFontId) => void;
   onSaveAyahProgress: (
     surahNumber: number,
     surahEnglishName: string,
@@ -95,12 +101,14 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   showTransliteration,
   showTranslation,
   arabicFontSize,
+  arabicFont,
   isCompleted,
   onReciterChange,
   onPlaybackRateChange,
   onToggleTransliteration,
   onToggleTranslation,
   onFontSizeChange,
+  onArabicFontChange,
   onSaveAyahProgress,
   onAyahRecited,
   onSurahCompleted,
@@ -681,6 +689,37 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
               <span>Screen Awake</span>
             </span>
           )}
+
+          {/* Arabic calligraphy font switcher */}
+          <Select
+            value={arabicFont}
+            onValueChange={(v) => onArabicFontChange(v as ArabicFontId)}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-[148px] bg-secondary border-border text-foreground font-semibold"
+              aria-label="Arabic Calligraphy Font"
+            >
+              <SelectValue placeholder="Arabic Font" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {ARABIC_FONT_OPTIONS.map((font) => (
+                <SelectItem key={font.id} value={font.id}>
+                  <span className="flex items-center justify-between gap-3">
+                    <span>{font.label}</span>
+                    <span
+                      style={{ fontFamily: font.cssFamily }}
+                      className="text-sm text-muted-foreground"
+                      dir="rtl"
+                      lang="ar"
+                    >
+                      {font.arabicSample}
+                    </span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {/* Font size switcher */}
           <div className="segmented-control" role="group" aria-label="Arabic text size">

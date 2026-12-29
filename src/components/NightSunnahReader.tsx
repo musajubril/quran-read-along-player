@@ -28,6 +28,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  ARABIC_FONT_OPTIONS,
+  type ArabicFontId,
+} from '../data/arabicFonts';
+import {
   NIGHT_SUNNAH_ITEMS,
   type NightSunnahId,
 } from '../data/nightSunnah';
@@ -52,10 +56,12 @@ interface NightSunnahReaderProps {
   showTransliteration: boolean;
   showTranslation: boolean;
   arabicFontSize: QuranReadingProgress['arabicFontSize'];
+  arabicFont: ArabicFontId;
   onReciterChange: (reciterId: string) => void;
   onPlaybackRateChange: (rate: PlaybackSpeed) => void;
   onToggleTransliteration: () => void;
   onToggleTranslation: () => void;
+  onArabicFontChange: (font: ArabicFontId) => void;
   onAyahCompleted: (letters: number) => void;
   onNightItemProgress: (itemId: NightSunnahId, incrementRepeat: boolean) => void;
   onBackDashboard: () => void;
@@ -70,10 +76,12 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   showTransliteration,
   showTranslation,
   arabicFontSize,
+  arabicFont,
   onReciterChange,
   onPlaybackRateChange,
   onToggleTransliteration,
   onToggleTranslation,
+  onArabicFontChange,
   onAyahCompleted,
   onNightItemProgress,
   onBackDashboard,
@@ -350,6 +358,26 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
               <Sun size={13} /> Screen Awake
             </span>
           )}
+          <Select
+            value={arabicFont}
+            onValueChange={(v) => onArabicFontChange(v as ArabicFontId)}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-[144px] bg-secondary border-border text-foreground font-semibold"
+              aria-label="Arabic Calligraphy Font"
+            >
+              <SelectValue placeholder="Arabic Font" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {ARABIC_FONT_OPTIONS.map((font) => (
+                <SelectItem key={font.id} value={font.id}>
+                  {font.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
           <button
             type="button"
             className={`btn-sm ${showTransliteration ? 'btn-primary' : 'btn-secondary'}`}

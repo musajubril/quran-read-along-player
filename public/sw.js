@@ -1,5 +1,7 @@
-const CACHE_NAME = 'quran-read-along-shell-v2';
+const CACHE_NAME = 'quran-read-along-shell-v3';
 const API_CACHE_NAME = 'quran-read-along-api-v1';
+const FONT_CACHE_NAME = 'quran-read-along-fonts-v1';
+
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -19,7 +21,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowed = new Set([CACHE_NAME, API_CACHE_NAME]);
+  const allowed = new Set([CACHE_NAME, API_CACHE_NAME, FONT_CACHE_NAME]);
   event.waitUntil(
     caches
       .keys()
@@ -41,6 +43,26 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
+  // Cache Arabic calligraphy fonts for 100% offline reading
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(FONT_CACHE_NAME).then((cache) =>
+        cache.match(request).then((cached) => {
+          const networkFetch = fetch(request)
+            .then((response) => {
+              if (response && response.ok) {
+                cache.put(request, response.clone());
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkFetch;
+        })
+      )
+    );
+    return;
+  }
+
   // Cache AlQuran.cloud JSON responses with stale-while-revalidate for offline reading
   if (url.hostname === 'api.alquran.cloud') {
     event.respondWith(
@@ -61,7 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only cache same-origin app shell assets; never intercept /api/* proxies, blob: video URLs, or third-party MP3 streams
+  // Only cache same-origin app shell assets; never intercept /api/* proxies or Supabase requests
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
@@ -91,6 +113,55 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached);
 
       return cached || networkFetch;
+    })
+  );
+});
+
+// Handle incoming Web Push notifications for Bedtime Night Sunnah Reminders
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Before-Sleep Sunnah Verses',
+    body: 'Take a peaceful moment to recite Ayatul Kursi, the last two verses of Al-Baqarah, and the Three Quls before sleeping.',
+    url: '/?view=night-sunnah',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: 'night-sunnah-reminder',
+      renotify: true,
+      data: { url: payload.url || '/?view=night-sunnah' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/?view=night-sunnah';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
     })
   );
 });

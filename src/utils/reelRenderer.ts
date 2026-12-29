@@ -1,4 +1,8 @@
 import {
+  getArabicFont,
+  type ArabicFontId,
+} from '../data/arabicFonts';
+import {
   getReelTheme,
   type ReelAspectRatio,
   type ReelTheme,
@@ -19,6 +23,7 @@ export interface ReelRenderOptions {
   endAyah: number;
   reciterName: string;
   themeId: ReelThemeId;
+  arabicFont: ArabicFontId;
   aspectRatio: ReelAspectRatio;
   showTranslation: boolean;
   showTransliteration: boolean;
@@ -507,10 +512,11 @@ export function renderReelFrame(
     ctx.textBaseline = 'middle';
 
     // Measure wrapped blocks first so the whole verse group centers vertically with perfection
+    const arabicFontFamily = getArabicFont(options.arabicFont).canvasFamily;
     const arabicWithNum = `${activeSeg.ayah.arabicText} ﴿${toArabicIndicDigits(
       activeSeg.ayah.numberInSurah
     )}﴾`;
-    ctx.font = `500 ${arabicFontSize}px "Amiri", "Scheherazade New", "Traditional Arabic", Georgia, serif`;
+    ctx.font = `500 ${arabicFontSize}px ${arabicFontFamily}`;
     const arabicLines = wrapLines(ctx, arabicWithNum, maxTextWidth, 7);
 
     let translitLines: string[] = [];
@@ -540,7 +546,7 @@ export function renderReelFrame(
     // Draw Arabic lines (RTL)
     ctx.direction = 'rtl';
     ctx.fillStyle = theme.textPrimary;
-    ctx.font = `500 ${arabicFontSize}px "Amiri", "Scheherazade New", "Traditional Arabic", Georgia, serif`;
+    ctx.font = `500 ${arabicFontSize}px ${arabicFontFamily}`;
     if (theme.id !== 'warm-parchment') {
       ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
       ctx.shadowBlur = 10;

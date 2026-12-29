@@ -5,6 +5,7 @@ import type {
   QuranReadingProgress,
   SurahProgressMap,
 } from '../types/quran';
+import { DEFAULT_ARABIC_FONT_ID, type ArabicFontId } from '../data/arabicFonts';
 import { DEFAULT_RECITER_ID } from '../services/quranApi';
 
 const QURAN_PROGRESS_KEY = 'quran_builtin_progress_v1';
@@ -12,6 +13,13 @@ const QURAN_SURAH_MAP_KEY = 'quran_builtin_surah_map_v1';
 const APP_MODE_KEY = 'quran_player_active_mode_v1';
 
 const VALID_FONT_SIZES = new Set(['sm', 'md', 'lg', 'xl']);
+const VALID_ARABIC_FONTS = new Set([
+  'amiri-quran',
+  'scheherazade',
+  'noto-naskh',
+  'lateef',
+  'aref-ruqaa',
+]);
 
 export function loadSavedAppMode(): AppMode | null {
   try {
@@ -75,6 +83,10 @@ export function loadQuranProgress(): QuranReadingProgress | null {
         typeof parsed.arabicFontSize === 'string' && VALID_FONT_SIZES.has(parsed.arabicFontSize)
           ? (parsed.arabicFontSize as QuranReadingProgress['arabicFontSize'])
           : 'md',
+      arabicFont:
+        typeof parsed.arabicFont === 'string' && VALID_ARABIC_FONTS.has(parsed.arabicFont)
+          ? (parsed.arabicFont as ArabicFontId)
+          : DEFAULT_ARABIC_FONT_ID,
       completedSurahs: Array.isArray(parsed.completedSurahs)
         ? parsed.completedSurahs.filter((n): n is number => typeof n === 'number')
         : [],
