@@ -10,6 +10,7 @@ import {
   Keyboard,
   Languages,
   ListVideo,
+  Mic,
   Pause,
   Play,
   RefreshCw,
@@ -35,7 +36,9 @@ import {
   ARABIC_FONT_OPTIONS,
   type ArabicFontId,
 } from '../data/arabicFonts';
+import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { RepeatAfterMeBar } from './RepeatAfterMeBar';
 import {
   FEATURED_RECITERS,
   fetchSurahDetail,
@@ -163,8 +166,6 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     audio.webkitPreservesPitch = true;
   }, []);
 
-  const wakeLock = useWakeLock(isPlaying);
-
   const showToast = useCallback((message: string) => {
     setToast(message);
     if (toastTimerRef.current !== null) {
@@ -175,6 +176,19 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       toastTimerRef.current = null;
     }, 1800);
   }, []);
+
+  const repeatAfterMe = useRepeatAfterMe({
+    currentPlaybackRate: playbackRate,
+    onPlaybackRateChange,
+    onToast: showToast,
+  });
+  const {
+    resetForNewAyah: resetRepeatForNewAyah,
+    markPlaying: markRepeatPlaying,
+    markPausedByUser: markRepeatPausedByUser,
+  } = repeatAfterMe;
+
+  const wakeLock = useWakeLock(isPlaying || repeatAfterMe.phase === 'your-turn');
 
   useEffect(() => {
     return () => {
@@ -204,6 +218,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   // Fetch Surah text + reciter audio URLs whenever surahNumber or reciterId changes
   useEffect(() => {
     let cancelled = false;
+    repeatAfterMe.resetForNewAyah(false);
     setIsLoading(true);
     setLoadError(null);
     setAudioError(null);
@@ -342,6 +357,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       const currentDetail = detailRef.current;
       if (!currentDetail) return;
       const clamped = Math.max(0, Math.min(currentDetail.ayahs.length - 1, nextIndex));
+      resetRepeatForNewAyah(startPlaying);
       shouldPlayNextLoadRef.current = startPlaying;
       setActiveAyahIndex(clamped);
 
@@ -356,30 +372,47 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         );
       }
     },
-    [onSaveAyahProgress]
+    [onSaveAyahProgress, resetRepeatForNewAyah]
   );
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
+    if (repeatAfterMe.phase === 'your-turn') {
+      markRepeatPausedByUser();
+      shouldPlayNextLoadRef.current = false;
+      setIsPlaying(false);
+      return;
+    }
     if (audio.paused || audio.ended) {
       shouldPlayNextLoadRef.current = true;
+      markRepeatPlaying();
       void audio.play().catch(() => setIsPlaying(false));
     } else {
       shouldPlayNextLoadRef.current = false;
       audio.pause();
     }
-  }, [activeAyah]);
+  }, [activeAyah, repeatAfterMe.phase, markRepeatPausedByUser, markRepeatPlaying]);
 
-  const replayCurrentAyah = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !activeAyah) return;
-    audio.currentTime = 0;
-    setAyahTime(0);
-    shouldPlayNextLoadRef.current = true;
-    void audio.play().catch(() => setIsPlaying(false));
-    showToast(`Replaying Ayah ${activeAyah.numberInSurah}`);
-  }, [activeAyah, showToast]);
+  const replayCurrentAyah = useCallback(
+    (silent = false) => {
+      const audio = audioRef.current;
+      if (!audio || !activeAyah) return;
+      audio.currentTime = 0;
+      setAyahTime(0);
+      applyPlaybackSettings(audio, playbackRateRef.current);
+      shouldPlayNextLoadRef.current = true;
+      markRepeatPlaying();
+      void audio
+        .play()
+        .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+        .catch(() => setIsPlaying(false));
+      if (!silent) {
+        showToast(`Replaying Ayah ${activeAyah.numberInSurah}`);
+      }
+    },
+    [activeAyah, applyPlaybackSettings, markRepeatPlaying, showToast]
+  );
 
   const goPrevAyah = useCallback(() => {
     if (activeIndexRef.current > 0) {
@@ -397,20 +430,11 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     }
   }, [jumpToAyahIndex, isPlaying]);
 
-  const handleAudioEnded = () => {
+  const advanceAfterAyahFinished = useCallback(() => {
     const currentDetail = detailRef.current;
     if (!currentDetail) return;
-    const currentAyahNum = activeAyahIndex + 1;
-    const finishedAyah = currentDetail.ayahs[activeAyahIndex];
-
-    // Credit authentic Arabic letter Hasanat (10 per letter) for the completed Ayah
-    if (finishedAyah) {
-      const letters = countArabicLetters(finishedAyah.arabicText);
-      if (letters > 0) {
-        onAyahRecited(letters);
-        setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
-      }
-    }
+    const idx = activeIndexRef.current;
+    const currentAyahNum = idx + 1;
 
     // Enforce A-B Ayah Loop (supports both single-ayah and multi-ayah ranges!)
     if (
@@ -420,13 +444,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       currentAyahNum >= loop.endAyah
     ) {
       const targetIndex = Math.max(0, loop.startAyah - 1);
-      if (targetIndex === activeAyahIndex) {
-        // Single-ayah loop: replay cleanly from 0
-        const audio = audioRef.current;
-        if (audio) {
-          audio.currentTime = 0;
-          void audio.play().catch(() => setIsPlaying(false));
-        }
+      if (targetIndex === idx) {
+        replayCurrentAyah(true);
       } else {
         jumpToAyahIndex(targetIndex, true);
       }
@@ -434,8 +453,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     }
 
     // Advance to next Ayah in Surah
-    if (activeAyahIndex + 1 < currentDetail.ayahs.length) {
-      jumpToAyahIndex(activeAyahIndex + 1, true);
+    if (idx + 1 < currentDetail.ayahs.length) {
+      jumpToAyahIndex(idx + 1, true);
       return;
     }
 
@@ -448,6 +467,37 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       onNavigateSurah(currentDetail.surah.number + 1, true);
     } else {
       showToast('MashaAllah! You have completed Surah An-Naas.');
+    }
+  }, [loop, jumpToAyahIndex, onNavigateSurah, onSurahCompleted, replayCurrentAyah, showToast]);
+
+  const handleAudioEnded = () => {
+    const currentDetail = detailRef.current;
+    if (!currentDetail) return;
+    const finishedAyah = currentDetail.ayahs[activeIndexRef.current];
+    const letters = finishedAyah ? countArabicLetters(finishedAyah.arabicText) : 0;
+
+    // Credit authentic Arabic letter Hasanat (10 per letter) for the completed Ayah
+    if (letters > 0) {
+      onAyahRecited(letters);
+      setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
+    }
+
+    const dur = audioRef.current?.duration ?? ayahDuration;
+    const handled = repeatAfterMe.handleAyahEnded(dur, playbackRateRef.current, {
+      replayCurrentAyah: () => replayCurrentAyah(true),
+      advanceNextAyah: advanceAfterAyahFinished,
+      onLearnerTurnCompleted: () => {
+        if (letters > 0) {
+          onAyahRecited(letters);
+          setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
+        }
+      },
+    });
+
+    if (!handled) {
+      advanceAfterAyahFinished();
+    } else {
+      setIsPlaying(false);
     }
   };
 
@@ -622,6 +672,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         preload="auto"
         onPlay={(e) => {
           applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+          repeatAfterMe.markPlaying();
           setIsPlaying(true);
           setIsBuffering(false);
         }}
@@ -758,6 +809,18 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
             ))}
           </div>
 
+          {/* Repeat After Me (Talqin) Learning Mode toggle */}
+          <button
+            type="button"
+            className={`btn-sm ${repeatAfterMe.enabled ? 'btn-talqin-active' : 'btn-secondary'}`}
+            onClick={repeatAfterMe.toggleEnabled}
+            title="Repeat After Me learning mode: 0.75x speed, 2× per ayah with Your Turn pause"
+            aria-pressed={repeatAfterMe.enabled}
+          >
+            <Mic size={15} />
+            <span>Repeat After Me</span>
+          </button>
+
           {/* Transliteration toggle */}
           <button
             type="button"
@@ -810,6 +873,26 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           style={{ width: `${surahProgressPercent}%` }}
         />
       </div>
+
+      {/* Repeat After Me Learning Strip */}
+      <RepeatAfterMeBar
+        enabled={repeatAfterMe.enabled}
+        phase={repeatAfterMe.phase}
+        currentRep={repeatAfterMe.currentRep}
+        repeatsPerAyah={repeatAfterMe.repeatsPerAyah}
+        pauseMode={repeatAfterMe.pauseMode}
+        turnRemainingMs={repeatAfterMe.turnRemainingMs}
+        turnTotalMs={repeatAfterMe.turnTotalMs}
+        reciterId={reciterId}
+        onChangeRepeats={repeatAfterMe.setRepeatsPerAyah}
+        onChangePauseMode={repeatAfterMe.setPauseMode}
+        onSkipTurn={repeatAfterMe.skipYourTurn}
+        onHearAgain={repeatAfterMe.hearAgainNow}
+        onSwitchToTeacherReciter={() => {
+          onReciterChange('ar.husary');
+          showToast('Switched to Al-Husary (Teacher pace)');
+        }}
+      />
 
       {toast && (
         <div className="reader-toast" role="status" aria-live="polite">
@@ -885,8 +968,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                       ayahElementsRef.current[ayah.numberInSurah] = el;
                     }}
                     className={`ayah-card ${isActive ? 'ayah-card-active' : ''} ${
-                      isInLoop ? 'ayah-card-looped' : ''
-                    }`}
+                      isActive && repeatAfterMe.phase === 'your-turn' ? 'ayah-card-your-turn' : ''
+                    } ${isInLoop ? 'ayah-card-looped' : ''}`}
                     onClick={() => jumpToAyahIndex(idx, true)}
                     role="button"
                     tabIndex={0}
@@ -908,8 +991,18 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                           </span>
                         )}
                         {isActive && (
-                          <span className="pill-playing">
-                            {isPlaying ? 'Reciting' : 'Current'}
+                          <span
+                            className={
+                              repeatAfterMe.phase === 'your-turn' ? 'pill-your-turn' : 'pill-playing'
+                            }
+                          >
+                            {repeatAfterMe.phase === 'your-turn'
+                              ? `Your Turn (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                              : isPlaying
+                                ? repeatAfterMe.enabled
+                                  ? `Listen (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                                  : 'Reciting'
+                                : 'Current'}
                           </span>
                         )}
                       </div>
@@ -1040,7 +1133,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
             <button
               type="button"
               className="btn-rewind"
-              onClick={replayCurrentAyah}
+              onClick={() => replayCurrentAyah()}
               disabled={!activeAyah}
               title="Replay current Ayah from start (R)"
             >

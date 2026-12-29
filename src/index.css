@@ -3675,3 +3675,386 @@ code {
   opacity: 0.38;
   cursor: not-allowed;
 }
+
+/* ==========================================================================
+   Night Sunnah Completion Celebration & Confetti Overlay
+   ========================================================================== */
+
+.celebration-backdrop {
+  z-index: 90;
+  background: rgba(10, 26, 25, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 91;
+}
+
+.celebration-card {
+  position: relative;
+  z-index: 92;
+  width: min(490px, calc(100vw - 32px));
+  background: var(--bg-surface);
+  border: 1px solid rgba(194, 143, 58, 0.45);
+  border-radius: 24px;
+  padding: 30px 26px 26px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(194, 143, 58, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  animation: celebration-pop 340ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+@keyframes celebration-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.celebration-crest {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--teal-800), var(--emerald-600));
+  color: #f9efd9;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(28, 78, 79, 0.3);
+}
+
+.celebration-crest-sparkle {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  color: var(--gold-500);
+  background: var(--bg-surface);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.celebration-arabic {
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: 1.45rem;
+  color: var(--gold-600);
+  line-height: 1.5;
+}
+
+.celebration-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--teal-900);
+  line-height: 1.25;
+}
+
+.celebration-subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  max-width: 400px;
+  line-height: 1.55;
+}
+
+.celebration-stats-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.celebration-stat {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.celebration-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.celebration-stat-value {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  color: var(--teal-900);
+}
+
+.celebration-dua-box {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--gold-100);
+  border: 1px solid rgba(194, 143, 58, 0.35);
+  color: var(--gold-600);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.celebration-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.celebration-actions .btn-continue {
+  width: 100%;
+  justify-content: center;
+}
+
+:root[data-theme='dark'] .celebration-card {
+  background: #102022;
+  border-color: rgba(224, 179, 94, 0.45);
+}
+
+:root[data-theme='dark'] .celebration-arabic {
+  color: #f5c84c;
+}
+
+:root[data-theme='dark'] .celebration-title {
+  color: #f4f1e8;
+}
+
+:root[data-theme='dark'] .celebration-stat {
+  background: #16292c;
+  border-color: #243e42;
+}
+
+:root[data-theme='dark'] .celebration-stat-value {
+  color: #eef4f2;
+}
+
+:root[data-theme='dark'] .celebration-dua-box {
+  background: #282113;
+  border-color: rgba(224, 179, 94, 0.38);
+  color: #f1d497;
+}
+
+/* ==========================================================================
+   Repeat After Me (Talqin) Learning Mode Strip
+   ========================================================================== */
+
+.btn-talqin-active {
+  background: linear-gradient(135deg, var(--gold-600), var(--gold-500));
+  color: #fff;
+  border: 1px solid transparent;
+  box-shadow: 0 3px 10px rgba(166, 118, 40, 0.28);
+}
+
+.btn-talqin-active:hover {
+  filter: brightness(1.06);
+}
+
+.talqin-bar {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--bg-surface-warm);
+  border-bottom: 1px solid var(--border-light);
+  padding: 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.talqin-bar-turn {
+  background: linear-gradient(135deg, #fdf6e4 0%, #f9efd9 100%);
+  border-bottom-color: rgba(194, 143, 58, 0.55);
+}
+
+.talqin-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.talqin-status-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.talqin-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.talqin-phase-listen {
+  background: var(--emerald-100);
+  color: var(--emerald-600);
+}
+
+.talqin-phase-turn {
+  background: var(--gold-600);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(166, 118, 40, 0.35);
+}
+
+.talqin-turn-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.talqin-countdown-pill {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: rgba(166, 118, 40, 0.14);
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+
+.talqin-action-btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.talqin-teacher-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px dashed rgba(166, 118, 40, 0.5);
+  background: var(--gold-100);
+  color: var(--gold-600);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.talqin-teacher-chip:hover {
+  background: #f5e4be;
+}
+
+.talqin-settings-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.talqin-setting-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.talqin-setting-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.talqin-progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(166, 118, 40, 0.18);
+  overflow: hidden;
+}
+
+.talqin-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold-600), var(--gold-500));
+  transition: width 100ms linear;
+}
+
+.ayah-card-your-turn {
+  border-color: var(--gold-500) !important;
+  box-shadow: 0 0 0 3px rgba(194, 143, 58, 0.22), var(--shadow-md) !important;
+}
+
+.pill-your-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--gold-600), var(--gold-500));
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+:root[data-theme='dark'] .talqin-bar {
+  background: #132123;
+  border-bottom-color: var(--border-medium);
+}
+
+:root[data-theme='dark'] .talqin-bar-turn {
+  background: linear-gradient(135deg, #272012 0%, #2f2614 100%);
+  border-bottom-color: rgba(245, 200, 76, 0.45);
+}
+
+:root[data-theme='dark'] .talqin-countdown-pill {
+  color: #f5c84c;
+  background: rgba(245, 200, 76, 0.16);
+}
+
+:root[data-theme='dark'] .talqin-teacher-chip {
+  background: #292213;
+  border-color: rgba(245, 200, 76, 0.45);
+  color: #f5c84c;
+}
+
+:root[data-theme='dark'] .talqin-teacher-chip:hover {
+  background: #362c18;
+}
+
+@media (max-width: 640px) {
+  .celebration-stats-row {
+    grid-template-columns: 1fr;
+  }
+
+  .talqin-bar {
+    padding: 10px 12px;
+  }
+}

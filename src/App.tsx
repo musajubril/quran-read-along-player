@@ -7,6 +7,7 @@ import { FocusLockOverlay } from './components/FocusLockOverlay';
 import { FolderConnectCard } from './components/FolderConnectCard';
 import { Header } from './components/Header';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { NightSunnahCelebrationModal } from './components/NightSunnahCelebrationModal';
 import { NightSunnahReader } from './components/NightSunnahReader';
 import { PlaylistDrawer } from './components/PlaylistDrawer';
 import { QuranContinueHero } from './components/QuranContinueHero';
@@ -41,6 +42,7 @@ import { DEFAULT_RECITER_ID, fetchSurahList } from './services/quranApi';
 import {
   computeDashboardMetrics,
   creditReadingActivity,
+  getRequiredNightIds,
   loadDashboardState,
   saveDashboardState,
   toggleNightSunnahItem,
@@ -101,10 +103,15 @@ export const App: React.FC = () => {
   );
   const [activeNightSunnahId, setActiveNightSunnahId] = useState<NightSunnahId | null>(null);
   const [activeFocusMinutes, setActiveFocusMinutes] = useState<number | null>(null);
+  const [dashboardNightCelebration, setDashboardNightCelebration] = useState(false);
 
   const dashboardMetrics = useMemo(
     () => computeDashboardMetrics(dashboardState),
     [dashboardState]
+  );
+  const requiredNightIds = useMemo(
+    () => getRequiredNightIds(dashboardState.profile.nightGoalPreset),
+    [dashboardState.profile.nightGoalPreset]
   );
 
   // --- Built-In Quran Mode State ---
@@ -342,14 +349,19 @@ export const App: React.FC = () => {
 
   const handleToggleNightItem = useCallback(
     (itemId: NightSunnahId) => {
-      setDashboardState((prev) => {
-        const next = toggleNightSunnahItem(prev, itemId, { creditEstimatedHasanat: true });
-        const todayLog = next.logsByDate[getLocalDateKey()];
-        if (authUser && todayLog) {
-          void pushDayLogToCloud(authUser.id, todayLog);
-        }
-        return next;
-      });
+      const todayKey = getLocalDateKey();
+      const prevState = dashboardStateRef.current;
+      const wasMet = Boolean(prevState.logsByDate[todayKey]?.nightSunnahGoalMet);
+      const next = toggleNightSunnahItem(prevState, itemId, { creditEstimatedHasanat: true });
+      const todayLog = next.logsByDate[todayKey];
+
+      setDashboardState(next);
+      if (!wasMet && todayLog?.nightSunnahGoalMet) {
+        setDashboardNightCelebration(true);
+      }
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
     },
     [authUser]
   );
@@ -923,6 +935,9 @@ export const App: React.FC = () => {
             <NightSunnahReader
               initialItemId={activeNightSunnahId}
               completedIds={dashboardMetrics.todayLog.nightSunnahCompletedIds}
+              requiredNightIds={requiredNightIds}
+              nightStreak={dashboardMetrics.nightStreakCurrent}
+              todayHasanat={dashboardMetrics.todayHasanat}
               repeatsById={dashboardMetrics.todayLog.nightSunnahRepeats}
               reciterId={selectedReciterId}
               playbackRate={quranPlaybackRate}
@@ -1144,6 +1159,20 @@ export const App: React.FC = () => {
       />
 
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      <NightSunnahCelebrationModal
+        open={dashboardNightCelebration}
+        sessionHasanat={0}
+        todayHasanat={dashboardMetrics.todayHasanat}
+        nightStreak={dashboardMetrics.nightStreakCurrent}
+        completedCount={requiredNightIds.filter((id) =>
+          dashboardMetrics.todayLog.nightSunnahCompletedIds.includes(id)
+        ).length}
+        totalRequired={requiredNightIds.length}
+        autoReturnToDashboard={false}
+        onReturnToDashboard={() => setDashboardNightCelebration(false)}
+        onStay={() => setDashboardNightCelebration(false)}
+      />
     </div>
   );
 };

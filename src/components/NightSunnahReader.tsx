@@ -8,6 +8,7 @@ import {
   Gauge,
   Headphones,
   Languages,
+  Mic,
   Moon,
   Pause,
   Play,
@@ -35,7 +36,10 @@ import {
   NIGHT_SUNNAH_ITEMS,
   type NightSunnahId,
 } from '../data/nightSunnah';
+import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { NightSunnahCelebrationModal } from './NightSunnahCelebrationModal';
+import { RepeatAfterMeBar } from './RepeatAfterMeBar';
 import {
   FEATURED_RECITERS,
   fetchSurahDetail,
@@ -50,6 +54,9 @@ import { countArabicLetters, formatHasanat, HASANAT_PER_LETTER } from '../utils/
 interface NightSunnahReaderProps {
   initialItemId: NightSunnahId;
   completedIds: NightSunnahId[];
+  requiredNightIds: NightSunnahId[];
+  nightStreak: number;
+  todayHasanat: number;
   repeatsById: Partial<Record<NightSunnahId, number>>;
   reciterId: string;
   playbackRate: PlaybackSpeed;
@@ -70,6 +77,9 @@ interface NightSunnahReaderProps {
 export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   initialItemId,
   completedIds,
+  requiredNightIds,
+  nightStreak,
+  todayHasanat,
   repeatsById,
   reciterId,
   playbackRate,
@@ -105,6 +115,11 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [sessionHasanat, setSessionHasanat] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<{
+    open: boolean;
+    completedCount: number;
+    totalRequired: number;
+  } | null>(null);
 
   const shouldAutoPlayRef = useRef(false);
   const usedFallbackRef = useRef(false);
@@ -120,8 +135,6 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     audio.webkitPreservesPitch = true;
   }, []);
 
-  const wakeLock = useWakeLock(isPlaying);
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
@@ -130,6 +143,14 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
       toastTimerRef.current = null;
     }, 2200);
   }, []);
+
+  const repeatAfterMe = useRepeatAfterMe({
+    currentPlaybackRate: playbackRate,
+    onPlaybackRateChange,
+    onToast: showToast,
+  });
+
+  const wakeLock = useWakeLock(isPlaying || repeatAfterMe.phase === 'your-turn');
 
   useEffect(() => {
     return () => {
@@ -140,6 +161,7 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   // Load exact verse slice for the active Night Sunnah item
   useEffect(() => {
     let cancelled = false;
+    repeatAfterMe.resetForNewAyah(false);
     setIsLoading(true);
     setLoadError(null);
     setActiveAyahIndex(0);
@@ -214,11 +236,32 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeAyah, activeAyahIndex]);
 
+  const replayCurrentAyah = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !activeAyah) return;
+    audio.currentTime = 0;
+    setAyahTime(0);
+    applyPlaybackSettings(audio, playbackRateRef.current);
+    shouldAutoPlayRef.current = true;
+    repeatAfterMe.markPlaying();
+    void audio
+      .play()
+      .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+      .catch(() => setIsPlaying(false));
+  }, [activeAyah, applyPlaybackSettings, repeatAfterMe]);
+
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
+    if (repeatAfterMe.phase === 'your-turn') {
+      repeatAfterMe.markPausedByUser();
+      shouldAutoPlayRef.current = false;
+      setIsPlaying(false);
+      return;
+    }
     if (audio.paused || audio.ended) {
       shouldAutoPlayRef.current = true;
+      repeatAfterMe.markPlaying();
       void audio.play().catch(() => setIsPlaying(false));
     } else {
       shouldAutoPlayRef.current = false;
@@ -226,18 +269,47 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     }
   };
 
-  const handleAyahEnded = () => {
-    if (!activeAyah) return;
+  const maybeTriggerRoutineCelebration = useCallback(
+    (justCompletedItemId: NightSunnahId, isLastItemInReader: boolean): boolean => {
+      const wasGoalMetBefore = requiredNightIds.every((id) => completedIds.includes(id));
+      const nextCompletedIds = completedIds.includes(justCompletedItemId)
+        ? completedIds
+        : [...completedIds, justCompletedItemId];
+      const isGoalMetNow = requiredNightIds.every((id) => nextCompletedIds.includes(id));
 
-    // Credit authentic Arabic letter Hasanat for the recited Ayah
-    const letters = countArabicLetters(activeAyah.arabicText);
-    if (letters > 0) {
-      onAyahCompleted(letters);
-      setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
-    }
+      const justCompletedGoal = !wasGoalMetBefore && isGoalMetNow;
+      if (justCompletedGoal || isLastItemInReader) {
+        shouldAutoPlayRef.current = false;
+        repeatAfterMe.resetForNewAyah(false);
+        audioRef.current?.pause();
+        setIsPlaying(false);
 
+        const doneRequiredCount = requiredNightIds.filter((id) =>
+          nextCompletedIds.includes(id)
+        ).length;
+        const totalDoneCount = isLastItemInReader && wasGoalMetBefore
+          ? nextCompletedIds.length
+          : doneRequiredCount;
+        const totalTarget = isLastItemInReader && wasGoalMetBefore
+          ? NIGHT_SUNNAH_ITEMS.length
+          : requiredNightIds.length;
+
+        setCelebration({
+          open: true,
+          completedCount: totalDoneCount,
+          totalRequired: totalTarget,
+        });
+        return true;
+      }
+      return false;
+    },
+    [completedIds, repeatAfterMe, requiredNightIds]
+  );
+
+  const advanceAfterAyahFinished = () => {
     // Move to next Ayah within this Sunnah item
     if (activeAyahIndex + 1 < ayahs.length) {
+      repeatAfterMe.resetForNewAyah(true);
       shouldAutoPlayRef.current = true;
       setActiveAyahIndex((i) => i + 1);
       return;
@@ -252,13 +324,18 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
       showToast(
         `${activeItem.title}: ${nextRepCount}/${activeItem.recommendedRepeats}× completed — repeating`
       );
+      repeatAfterMe.resetForNewAyah(true);
       shouldAutoPlayRef.current = true;
       setActiveAyahIndex(0);
-      // If single-ayah item or already index 0, replay audio directly
-      if (activeAyahIndex === 0 && audioRef.current) {
-        audioRef.current.currentTime = 0;
-        void audioRef.current.play().catch(() => setIsPlaying(false));
+      if (activeAyahIndex === 0) {
+        replayCurrentAyah();
       }
+      return;
+    }
+
+    // Item fully completed! Check if entire Night Sunnah routine is now complete
+    const isLastInReader = activeItemIndex >= NIGHT_SUNNAH_ITEMS.length - 1;
+    if (maybeTriggerRoutineCelebration(activeItem.id, isLastInReader)) {
       return;
     }
 
@@ -269,11 +346,40 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     } else {
       shouldAutoPlayRef.current = false;
       setIsPlaying(false);
-      showToast('MashaAllah! All Night Sunnah recitations completed.');
+    }
+  };
+
+  const handleAyahEnded = () => {
+    if (!activeAyah) return;
+
+    // Credit authentic Arabic letter Hasanat for the recited Ayah
+    const letters = countArabicLetters(activeAyah.arabicText);
+    if (letters > 0) {
+      onAyahCompleted(letters);
+      setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
+    }
+
+    const dur = audioRef.current?.duration ?? ayahDuration;
+    const handled = repeatAfterMe.handleAyahEnded(dur, playbackRateRef.current, {
+      replayCurrentAyah,
+      advanceNextAyah: advanceAfterAyahFinished,
+      onLearnerTurnCompleted: () => {
+        if (letters > 0) {
+          onAyahCompleted(letters);
+          setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
+        }
+      },
+    });
+
+    if (!handled) {
+      advanceAfterAyahFinished();
+    } else {
+      setIsPlaying(false);
     }
   };
 
   const handleManualCompletePass = () => {
+    repeatAfterMe.resetForNewAyah(false);
     const passLetters = ayahs.reduce((sum, a) => sum + countArabicLetters(a.arabicText), 0);
     if (passLetters > 0) {
       onAyahCompleted(passLetters);
@@ -284,6 +390,10 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     if (nextRep < activeItem.recommendedRepeats) {
       showToast(`${activeItem.title}: ${nextRep}/${activeItem.recommendedRepeats}× recorded`);
     } else {
+      const isLastInReader = activeItemIndex >= NIGHT_SUNNAH_ITEMS.length - 1;
+      if (maybeTriggerRoutineCelebration(activeItem.id, isLastInReader)) {
+        return;
+      }
       showToast(`Completed ${activeItem.title}!`);
       if (activeItemIndex + 1 < NIGHT_SUNNAH_ITEMS.length) {
         shouldAutoPlayRef.current = false;
@@ -307,6 +417,7 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
         preload="auto"
         onPlay={(e) => {
           applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
+          repeatAfterMe.markPlaying();
           setIsPlaying(true);
         }}
         onPause={() => setIsPlaying(false)}
@@ -410,6 +521,17 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
 
           <button
             type="button"
+            className={`btn-sm ${repeatAfterMe.enabled ? 'btn-talqin-active' : 'btn-secondary'}`}
+            onClick={repeatAfterMe.toggleEnabled}
+            title="Repeat After Me learning mode: 0.75x speed, 2× per ayah with Your Turn pause"
+            aria-pressed={repeatAfterMe.enabled}
+          >
+            <Mic size={15} />
+            <span>Repeat After Me</span>
+          </button>
+
+          <button
+            type="button"
             className={`btn-sm ${showTransliteration ? 'btn-primary' : 'btn-secondary'}`}
             onClick={onToggleTransliteration}
           >
@@ -454,6 +576,26 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
       <div className="reader-progress-strip">
         <div className="reader-progress-strip-fill" style={{ width: `${itemPercent}%` }} />
       </div>
+
+      {/* Repeat After Me Learning Strip */}
+      <RepeatAfterMeBar
+        enabled={repeatAfterMe.enabled}
+        phase={repeatAfterMe.phase}
+        currentRep={repeatAfterMe.currentRep}
+        repeatsPerAyah={repeatAfterMe.repeatsPerAyah}
+        pauseMode={repeatAfterMe.pauseMode}
+        turnRemainingMs={repeatAfterMe.turnRemainingMs}
+        turnTotalMs={repeatAfterMe.turnTotalMs}
+        reciterId={reciterId}
+        onChangeRepeats={repeatAfterMe.setRepeatsPerAyah}
+        onChangePauseMode={repeatAfterMe.setPauseMode}
+        onSkipTurn={repeatAfterMe.skipYourTurn}
+        onHearAgain={repeatAfterMe.hearAgainNow}
+        onSwitchToTeacherReciter={() => {
+          onReciterChange('ar.husary');
+          showToast('Switched to Al-Husary (Teacher pace)');
+        }}
+      />
 
       {toast && (
         <div className="reader-toast" role="status" aria-live="polite">
@@ -505,8 +647,11 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                     ref={(el) => {
                       ayahRefs.current[ayah.numberInSurah] = el;
                     }}
-                    className={`ayah-card ${isActive ? 'ayah-card-active' : ''}`}
+                    className={`ayah-card ${isActive ? 'ayah-card-active' : ''} ${
+                      isActive && repeatAfterMe.phase === 'your-turn' ? 'ayah-card-your-turn' : ''
+                    }`}
                     onClick={() => {
+                      repeatAfterMe.resetForNewAyah(true);
                       shouldAutoPlayRef.current = true;
                       setActiveAyahIndex(idx);
                     }}
@@ -514,6 +659,7 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        repeatAfterMe.resetForNewAyah(true);
                         shouldAutoPlayRef.current = true;
                         setActiveAyahIndex(idx);
                       }
@@ -524,8 +670,18 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                         {activeItem.surahNumber}:{ayah.numberInSurah}
                       </span>
                       {isActive && (
-                        <span className="pill-playing">
-                          {isPlaying ? 'Reciting' : 'Current'}
+                        <span
+                          className={
+                            repeatAfterMe.phase === 'your-turn' ? 'pill-your-turn' : 'pill-playing'
+                          }
+                        >
+                          {repeatAfterMe.phase === 'your-turn'
+                            ? `Your Turn (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                            : isPlaying
+                              ? repeatAfterMe.enabled
+                                ? `Listen (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                                : 'Reciting'
+                              : 'Current'}
                         </span>
                       )}
                     </div>
@@ -632,7 +788,10 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
               type="button"
               className="btn-icon"
               disabled={activeAyahIndex === 0}
-              onClick={() => setActiveAyahIndex((i) => Math.max(0, i - 1))}
+              onClick={() => {
+                repeatAfterMe.resetForNewAyah(isPlaying);
+                setActiveAyahIndex((i) => Math.max(0, i - 1));
+              }}
               aria-label="Previous Ayah"
             >
               <SkipBack size={18} />
@@ -654,7 +813,10 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
               type="button"
               className="btn-icon"
               disabled={activeAyahIndex >= ayahs.length - 1}
-              onClick={() => setActiveAyahIndex((i) => Math.min(ayahs.length - 1, i + 1))}
+              onClick={() => {
+                repeatAfterMe.resetForNewAyah(isPlaying);
+                setActiveAyahIndex((i) => Math.min(ayahs.length - 1, i + 1));
+              }}
               aria-label="Next Ayah"
             >
               <SkipForward size={18} />
@@ -662,12 +824,7 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
             <button
               type="button"
               className="btn-rewind"
-              onClick={() => {
-                if (audioRef.current) {
-                  audioRef.current.currentTime = 0;
-                  void audioRef.current.play().catch(() => setIsPlaying(false));
-                }
-              }}
+              onClick={replayCurrentAyah}
             >
               <RotateCcw size={14} />
               <span>Replay Ayah</span>
@@ -730,6 +887,21 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
           </div>
         </div>
       </div>
+      {/* Night Sunnah Completion Celebration + Confetti */}
+      <NightSunnahCelebrationModal
+        open={Boolean(celebration?.open)}
+        sessionHasanat={sessionHasanat}
+        todayHasanat={todayHasanat}
+        nightStreak={Math.max(1, nightStreak)}
+        completedCount={celebration?.completedCount ?? requiredNightIds.length}
+        totalRequired={celebration?.totalRequired ?? requiredNightIds.length}
+        autoReturnToDashboard={true}
+        onReturnToDashboard={() => {
+          setCelebration(null);
+          onBackDashboard();
+        }}
+        onStay={() => setCelebration(null)}
+      />
     </section>
   );
 };
