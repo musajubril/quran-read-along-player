@@ -7,7 +7,9 @@ import {
   Download,
   ImagePlus,
   Loader2,
+  Minus,
   Play,
+  Plus,
   Sparkles,
   Square,
   Upload,
@@ -76,6 +78,8 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
   const [surahNumber, setSurahNumber] = useState<number>(26);
   const [startAyah, setStartAyah] = useState<number>(88);
   const [endAyah, setEndAyah] = useState<number>(93);
+  const [startDraft, setStartDraft] = useState<string>('88');
+  const [endDraft, setEndDraft] = useState<string>('93');
   const [reciterId, setReciterId] = useState<string>(defaultReciterId);
   const [themeId, setThemeId] = useState<ReelThemeId>('rainy-midnight');
   const [aspectRatio, setAspectRatio] = useState<ReelAspectRatio>('9:16');
@@ -111,6 +115,66 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     [surahs, surahNumber]
   );
   const maxAyahInSurah = selectedSurahSummary?.numberOfAyahs ?? 227;
+
+  // Keep text drafts synchronized whenever startAyah / endAyah change programmatically
+  useEffect(() => {
+    setStartDraft(String(startAyah));
+  }, [startAyah]);
+
+  useEffect(() => {
+    setEndDraft(String(endAyah));
+  }, [endAyah]);
+
+  const applyRange = useCallback(
+    (rawStart: number, rawEnd: number, surahMax: number) => {
+      const nextStart = Math.max(1, Math.min(surahMax, Math.floor(rawStart) || 1));
+      const maxAllowedEnd = Math.min(surahMax, nextStart + MAX_CLIP_AYAHS - 1);
+      const nextEnd = Math.max(
+        nextStart,
+        Math.min(maxAllowedEnd, Math.floor(rawEnd) || nextStart)
+      );
+      setStartAyah(nextStart);
+      setEndAyah(nextEnd);
+      setStartDraft(String(nextStart));
+      setEndDraft(String(nextEnd));
+    },
+    []
+  );
+
+  const commitStartDraft = useCallback(
+    (valueStr: string) => {
+      const parsed = parseInt(valueStr, 10);
+      if (Number.isNaN(parsed)) {
+        setStartDraft(String(startAyah));
+        return;
+      }
+      const nextStart = Math.max(1, Math.min(maxAyahInSurah, parsed));
+      const nextEnd =
+        endAyah < nextStart
+          ? Math.min(maxAyahInSurah, nextStart + 4)
+          : Math.min(endAyah, nextStart + MAX_CLIP_AYAHS - 1);
+      applyRange(nextStart, nextEnd, maxAyahInSurah);
+    },
+    [startAyah, endAyah, maxAyahInSurah, applyRange]
+  );
+
+  const commitEndDraft = useCallback(
+    (valueStr: string) => {
+      const parsed = parseInt(valueStr, 10);
+      if (Number.isNaN(parsed)) {
+        setEndDraft(String(endAyah));
+        return;
+      }
+      const nextEnd = Math.max(1, Math.min(maxAyahInSurah, parsed));
+      if (nextEnd < startAyah) {
+        // If user entered an end ayah smaller than start, shift start down cleanly
+        applyRange(nextEnd, nextEnd, maxAyahInSurah);
+      } else {
+        applyRange(startAyah, nextEnd, maxAyahInSurah);
+      }
+    },
+    [startAyah, endAyah, maxAyahInSurah, applyRange]
+  );
 
   // Stop audio preview cleanly
   const stopAudioPreview = useCallback(() => {
@@ -459,9 +523,9 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
                 onValueChange={(val) => {
                   const num = Number(val);
                   const found = surahs.find((s) => s.number === num);
+                  const maxA = found?.numberOfAyahs ?? 7;
                   setSurahNumber(num);
-                  setStartAyah(1);
-                  setEndAyah(Math.min(found?.numberOfAyahs ?? 5, 5));
+                  applyRange(1, Math.min(maxA, 5), maxA);
                 }}
               >
                 <SelectTrigger className="w-full" aria-label="Select Surah for clip">
@@ -481,43 +545,99 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
             <div className="reel-ayah-range-row">
               <div className="reel-field">
                 <label className="dash-editor-label" htmlFor="reel-start-ayah">
-                  Start Ayah
+                  Start Ayah (1–{maxAyahInSurah})
                 </label>
-                <Input
-                  id="reel-start-ayah"
-                  type="number"
-                  min={1}
-                  max={maxAyahInSurah}
-                  value={startAyah}
-                  onChange={(e) => {
-                    const next = Math.max(1, Math.min(maxAyahInSurah, Number(e.target.value) || 1));
-                    setStartAyah(next);
-                    if (endAyah < next) setEndAyah(next);
-                  }}
-                />
+                <div className="ayah-stepper-control">
+                  <button
+                    type="button"
+                    className="btn-secondary ayah-step-btn"
+                    disabled={clampedStart <= 1}
+                    onClick={() =>
+                      applyRange(clampedStart - 1, Math.min(clampedEnd, clampedStart - 1 + MAX_CLIP_AYAHS - 1), maxAyahInSurah)
+                    }
+                    aria-label="Decrease start ayah"
+                  >
+                    <Minus size={15} />
+                  </button>
+                  <Input
+                    id="reel-start-ayah"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    className="text-center font-semibold"
+                    value={startDraft}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/[^\d]/g, '');
+                      setStartDraft(digits);
+                    }}
+                    onBlur={() => commitStartDraft(startDraft)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary ayah-step-btn"
+                    disabled={clampedStart >= maxAyahInSurah}
+                    onClick={() => {
+                      const nextS = Math.min(maxAyahInSurah, clampedStart + 1);
+                      applyRange(nextS, Math.max(nextS, clampedEnd), maxAyahInSurah);
+                    }}
+                    aria-label="Increase start ayah"
+                  >
+                    <Plus size={15} />
+                  </button>
+                </div>
               </div>
 
               <div className="reel-field">
                 <label className="dash-editor-label" htmlFor="reel-end-ayah">
-                  End Ayah (max {MAX_CLIP_AYAHS})
+                  End Ayah (max {MAX_CLIP_AYAHS} ayahs)
                 </label>
-                <Input
-                  id="reel-end-ayah"
-                  type="number"
-                  min={clampedStart}
-                  max={Math.min(maxAyahInSurah, clampedStart + MAX_CLIP_AYAHS - 1)}
-                  value={endAyah}
-                  onChange={(e) => {
-                    const next = Math.max(
-                      clampedStart,
-                      Math.min(
-                        maxAyahInSurah,
-                        Math.min(clampedStart + MAX_CLIP_AYAHS - 1, Number(e.target.value) || clampedStart)
-                      )
-                    );
-                    setEndAyah(next);
-                  }}
-                />
+                <div className="ayah-stepper-control">
+                  <button
+                    type="button"
+                    className="btn-secondary ayah-step-btn"
+                    disabled={clampedEnd <= clampedStart}
+                    onClick={() => applyRange(clampedStart, clampedEnd - 1, maxAyahInSurah)}
+                    aria-label="Decrease end ayah"
+                  >
+                    <Minus size={15} />
+                  </button>
+                  <Input
+                    id="reel-end-ayah"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    className="text-center font-semibold"
+                    value={endDraft}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/[^\d]/g, '');
+                      setEndDraft(digits);
+                    }}
+                    onBlur={() => commitEndDraft(endDraft)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn-secondary ayah-step-btn"
+                    disabled={
+                      clampedEnd >= Math.min(maxAyahInSurah, clampedStart + MAX_CLIP_AYAHS - 1)
+                    }
+                    onClick={() => applyRange(clampedStart, clampedEnd + 1, maxAyahInSurah)}
+                    aria-label="Increase end ayah"
+                  >
+                    <Plus size={15} />
+                  </button>
+                </div>
               </div>
             </div>
 

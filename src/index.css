@@ -3656,3 +3656,22 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+.ayah-stepper-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ayah-step-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+  border-radius: 9px;
+}
+
+.ayah-step-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
