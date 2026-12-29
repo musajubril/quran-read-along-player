@@ -1,4 +1,7 @@
-import webpush from 'web-push';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push') as typeof import('web-push');
 
 interface PushSubscriptionPayload {
   endpoint: string;
