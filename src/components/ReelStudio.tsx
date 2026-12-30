@@ -595,7 +595,7 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 
               <div className="reel-field">
                 <label className="dash-editor-label" htmlFor="reel-end-ayah">
-                  End Ayah (max {MAX_CLIP_AYAHS} ayahs)
+                  End Ayah<span className="reel-end-hint"> (max {MAX_CLIP_AYAHS} ayahs)</span>
                 </label>
                 <div className="ayah-stepper-control">
                   <button

@@ -5136,6 +5136,14 @@ select {
     gap: 14px;
   }
 
+  .reel-ayah-range-row {
+    align-items: end;
+  }
+
+  .reel-end-hint {
+    display: none;
+  }
+
   .reel-presets-bar {
     flex-wrap: nowrap;
     overflow-x: auto;
