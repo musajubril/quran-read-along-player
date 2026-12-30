@@ -103,6 +103,7 @@ export async function syncAndMergeOnSignIn(
     nightGoalPreset:
       cloudProfile?.night_goal_preset ?? localDashboard.profile.nightGoalPreset,
     weeklyGoalPreset: localDashboard.profile.weeklyGoalPreset,
+    prayerWindowMinutes: localDashboard.profile.prayerWindowMinutes,
     countRepeatedRecitations: localDashboard.profile.countRepeatedRecitations,
   };
 

@@ -30,18 +30,22 @@ interface DailySunnahSectionProps {
   schedule: PrayerScheduleSnapshot;
   completedIds: string[];
   repeatsById: Record<string, number>;
+  postFardAdhkarCompleted: FardPrayerId[];
   onToggleDailyRoutine: (routineId: string) => void;
   onIncrementDailyRoutine: (routineId: string) => void;
   onOpenDailyReader: (routine: SunnahRoutineSpec) => void;
+  onOpenPostFardAdhkar: (prayerId: FardPrayerId) => void;
 }
 
 export const DailySunnahSection: React.FC<DailySunnahSectionProps> = ({
   schedule,
   completedIds,
   repeatsById,
+  postFardAdhkarCompleted,
   onToggleDailyRoutine,
   onIncrementDailyRoutine,
   onOpenDailyReader,
+  onOpenPostFardAdhkar,
 }) => {
   const [selectedPrayer, setSelectedPrayer] = useState<FardPrayerId>(
     schedule.currentFardPrayer
@@ -177,10 +181,25 @@ export const DailySunnahSection: React.FC<DailySunnahSectionProps> = ({
       {/* Block B: After Every Obligatory (Fard) Prayer */}
       <div className="daily-subblock">
         <div className="daily-subblock-header">
-          <h3 className="daily-subblock-title">After Every Obligatory (Fard) Prayer</h3>
-          <span className="daily-subblock-meta">
-            Ayat al-Kursi (2:255) & Three Quls (1×)
-          </span>
+          <div>
+            <h3 className="daily-subblock-title">After Every Obligatory (Fard) Prayer</h3>
+            <span className="daily-subblock-meta">
+              Complete Prophetic Adhkar (Istighfar · Tasbih 33/33/33 · Duas · Ayat al-Kursi · Three Quls)
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={() => onOpenPostFardAdhkar(selectedPrayer)}
+          >
+            <Sparkles size={14} />
+            <span>
+              {postFardAdhkarCompleted.includes(selectedPrayer)
+                ? `Post-${FARD_PRAYERS.find((p) => p.id === selectedPrayer)?.label} Adhkar ✓`
+                : `Full Post-${FARD_PRAYERS.find((p) => p.id === selectedPrayer)?.label} Adhkar`}
+            </span>
+          </button>
         </div>
 
         <div className="fard-prayer-tabs" role="tablist" aria-label="Select obligatory prayer">

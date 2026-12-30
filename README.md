@@ -5,8 +5,8 @@
 
 A **distraction-free, mobile-first Quran read-along PWA** built for everyday Quran reading, memorization (*Hifz*), reflection (*Tadabbur*), and sharing — combining **three focused experiences** in one installable web app:
 
-1. **Dashboard, Hasanat Engine & Prayer-Time Sunnah Routines:** Track daily, weekly, monthly, and all-time **Hasanat** (10 per Arabic letter recited, diacritics excluded), maintain your **Daily Reading Streak**, **Night Sunnah Streak**, and **Weekly Jumu'ah Streak**, follow prayer-time-aware **Daily, Weekly & Night Sunnah Routines** computed locally for your timezone/location, sync across devices with **Supabase Auth**, set **Bedtime Web Push Reminders**, and start distraction-free **Focus Lock-In** sessions.
-2. **Quran & Reciters *(All 114 Surahs · 47 Verified Reciters · Tafsir & Seerah)*:** Read all 114 Surahs in crisp **Uthmani Arabic script** across **5 Quranic calligraphy fonts**, search and switch between **47 verified verse-by-verse reciters** with an instant autocomplete combobox, toggle **Latin Transliteration** and **Sahih International English Translation**, practice with **Repeat After Me (*Talqin*) Mode** and **A-B Ayah Looping**, open the **Tafsir & Prophetic Context Drawer** (*Tafsir*, *Why Revealed / Asbab al-Nuzul*, and *Life of the Prophet ﷺ* Seerah timeline), and browse Surahs in either standard Mushaf order or **Chronological Revelation Order**.
+1. **Dashboard, Hasanat Engine, 5 Daily Prayers & Complete Sunnah Routines:** Track daily, weekly, monthly, and all-time **Hasanat** (10 per Arabic letter recited, diacritics excluded), log all **5 Daily Fard Prayers** with a strict **1-hour or 1.5-hour On-Time Prayer Streak**, open the **Complete Post-Salat Adhkar & Tasbih Reader** right after each prayer, follow **Before-Sleep Bedtime Duas** and prayer-time-aware **Daily, Weekly Jumu'ah & Night Sunnah Routines**, sync across devices with **Supabase Auth**, set **Bedtime Duas Web Push Reminders**, and start distraction-free **Focus Lock-In** sessions.
+2. **Quran & Reciters *(All 114 Surahs · 47 Verified Reciters · Background Listening · Tafsir & Seerah)*:** Read or listen to all 114 Surahs in crisp **Uthmani Arabic script** across **5 Quranic calligraphy fonts**, keep listening seamlessly via the **Floating Background Mini-Player** (with native lock-screen & earphone **Media Session** controls) when browsing other tabs, search and switch between **47 verified verse-by-verse reciters** with instant autocomplete, practice with **Repeat After Me (*Talqin*) Mode** and **A-B Ayah Looping**, open the **Tafsir & Prophetic Context Drawer** (*Tafsir*, *Why Revealed / Asbab al-Nuzul*, and *Life of the Prophet ﷺ* Seerah timeline), and browse Surahs in Mushaf or **Chronological Revelation Order**.
 3. **Quran Reel Studio *(9:16 Social Media MP4 Clip Generator)*:** Pick any Surah passage (or curated viral presets), choose from all **47 reciters**, **5 Arabic calligraphy fonts**, and animated artistic themes or custom uploaded background art, preview live with synced audio, and export a genuine **`.mp4` (H.264 + AAC)** right in your browser — with native **iPhone "Save to Photos / Share"** support via the iOS Share Sheet for WhatsApp Status, Instagram Reels, TikTok, or YouTube Shorts.
 
 ---
@@ -20,6 +20,7 @@ A **distraction-free, mobile-first Quran read-along PWA** built for everyday Qur
   - Ornate Surah header, centered Bismillah banner, and traditional Arabic-Indic verse numerals (`﴿١﴾`, `﴿٢﴾`, ...).
   - **5 Quranic Arabic Fonts:** *Amiri Quran*, *Scheherazade New*, *Noto Naskh Arabic*, *Lateef*, and *Aref Ruqaa*, plus 4 font sizes (`S` / `M` / `L` / `XL`).
   - Live illuminated **active Ayah highlighting**, toggleable **Auto-Scroll**, independent **Transliteration** and **English Translation** toggles, and tap-any-ayah jump.
+- **Background Listening & Floating Mini-Player:** Backing out of a Surah or switching to Dashboard or Reels keeps Quran recitation playing seamlessly via a floating Mini-Player bar (with Play/Pause, Prev/Next Ayah, progress track, tap-to-expand, and OS lock-screen/earphone **Media Session API** controls), while continuing to save bookmarks and credit Hasanat automatically.
 - **Learning & Memorization Tools:**
   - **Repeat After Me (*Talqin*) Mode:** Recites each verse twice (configurable repeats and default `0.75x` study pace) with an interactive student recitation pause so learners can repeat aloud.
   - **A-B Ayah Memorization Loop:** Mark a start (`A`) and end (`B`) ayah (single verse or range) to repeat continuously.
@@ -33,12 +34,15 @@ A **distraction-free, mobile-first Quran read-along PWA** built for everyday Qur
   3. **Life of the Prophet ﷺ (Seerah Timeline):** Maps every Surah (`#1` to `#114`) to its chronological revelation order and Prophetic era (*Early Makkah*, *Years of Persecution*, *Year of Sorrow & Isra'*, *Building Madinah*, or *Final Years*).
 - **Chronological Surah Browser:** Toggle between standard Mushaf order (`1–114`) and chronological revelation order with era filters.
 
-### 3. Dashboard, Hasanat Engine & Prayer-Time Sunnah Routines
+### 3. Dashboard, 5 Daily Prayers Streak, Hasanat Engine & Complete Sunnah Adhkar
+- **5 Daily Fard Prayers Tracker & Strict On-Time Streak:** Uses our offline global prayer-time engine (`adhan`) to show exact local **Fajr, Dhuhr, Asr, Maghrib, and Isha** times with a live countdown inside your configurable **1-hour or 1.5-hour On-Time Window**. Missing a prayer window resets the on-time streak immediately (while still allowing honest late logging).
+- **Complete Post-Fard Adhkar & Tasbih Reader:** Guided step-by-step remembrance right after every obligatory prayer — *Astaghfirullah* (×3), *Allahumma Antas-Salam*, *Tawhid & Reliance*, *Allahumma a'inni 'ala dhikrika*, **Tasbih Fatimah** (*SubhanAllah* ×33, *Alhamdulillah* ×33, *Allahu Akbar* ×33, 100th *Tahleel*), **Ayat al-Kursi**, **Three Quls** (with synced reciter audio), plus Fajr/Maghrib special adhkar — with a tactile tap-anywhere Tasbih counter and haptic feedback.
+- **Before-Sleep Bedtime Duas & Smart Push Reminders:** Complete authentic Bedtime Duas (*Bismika Allahumma amootu wa ahyaa*, *Bismika Rabbi wada'tu janbi*, *Allahumma qini 'adhabaka* ×3, Bedtime Tasbih 33/33/34, and *Allahumma aslamtu nafsi ilayka*) flowing straight into Night Sunnah Quran verses. Web Push notifications & `.ics` reminders include the opening bedtime dua and deep-link directly into `/?view=bedtime-duas` (plus automatic local bedtime launch when open).
 - **Authentic Hasanat Calculation:** Counts actual Arabic letters recited per completed ayah (excluding diacritics/tashkeel and verse markers) and multiplies by 10 (`1 letter = 10 hasanat`), tracking Today, Week, Month, and All-Time totals plus a 30-day consistency calendar.
 - **Prayer-Time-Aware Sunnah Routines (Global Offline Engine via `adhan`):**
-  - **Night Sunnah (Strictly Maghrib → Fajr):** Automatically appears after your local Maghrib prayer and hides at Fajr. Includes Ayatul Kursi, Last 2 verses of Al-Baqarah, Three Quls (3× tracking), Surah Al-Mulk, and Surah As-Sajdah, with confetti celebration and Night Streak tracking.
+  - **Night Sunnah (Strictly Maghrib → Fajr):** Automatically appears after your local Maghrib prayer and hides at Fajr. Includes Bedtime Duas, Ayatul Kursi, Last 2 verses of Al-Baqarah, Three Quls (3× tracking), Surah Al-Mulk, and Surah As-Sajdah, with confetti celebration and Night Streak tracking.
   - **Weekly Jumu'ah Sunnah (Thu Maghrib → Fri Maghrib):** Guided Surah Al-Kahf routine with its own Jumu'ah Streak.
-  - **Daily Sunnah Routines:** Ayat al-Kursi after Fard prayers, Three Quls (post-Fard & morning/evening 3×), Al-Kafirun & Al-Ikhlas (Fajr & Maghrib Sunnah), Last 10 verses of Al-Imran upon waking, and Surah Al-Ikhlas × 10 anytime.
+  - **Daily Sunnah Routines:** Full Post-Fard Adhkar, Morning/Evening Three Quls (3×), Al-Kafirun & Al-Ikhlas (Fajr & Maghrib Sunnah), Last 10 verses of Al-Imran upon waking, and Surah Al-Ikhlas × 10 anytime.
 - **Cloud Sync, Reminders & Focus Mode:**
   - **Supabase Auth + Postgres RLS Sync:** Sync Hasanat logs, streaks, bookmarks, reciter preferences, and reminder settings across devices.
   - **Bedtime Web Push Reminders (VAPID)** + downloadable `.ics` calendar reminders.
@@ -103,6 +107,7 @@ quran-read-along-player/
     ├── data/
     │   ├── arabicFonts.ts               # 5 Quranic Arabic calligraphy font definitions
     │   ├── nightSunnah.ts               # Before-sleep Sunnah passages
+    │   ├── sunnahAdhkar.ts              # Complete Post-Fard Adhkar & Bedtime Duas decks
     │   ├── sunnahRoutines.ts            # Daily & Weekly Jumu'ah Sunnah routine specs
     │   ├── seerahTimeline.ts            # 114 Surah chronological orders & Seerah eras
     │   └── reelThemes.ts                # Reel Studio visual themes & viral presets
@@ -123,7 +128,8 @@ quran-read-along-player/
     │   └── usePwaInstall.ts             # Native PWA installation prompt handler
     └── components/
         ├── Header.tsx / MobileBottomNav.tsx
-        ├── DashboardView.tsx / DailySunnahSection.tsx / PrayerTimesBar.tsx
+        ├── DashboardView.tsx / FiveDailyPrayersCard.tsx / DailySunnahSection.tsx / PrayerTimesBar.tsx
+        ├── AdhkarDeckReader.tsx         # Guided Post-Fard Adhkar & Bedtime Duas + Tasbih counter
         ├── QuranContinueHero.tsx / QuranSurahBrowser.tsx / QuranSurahDrawer.tsx
         ├── QuranReadAlongPlayer.tsx / NightSunnahReader.tsx / SunnahRoutineReader.tsx
         ├── ReciterCombobox.tsx          # Searchable autocomplete picker for 47 reciters

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
+import { AdhkarDeckReader } from './components/AdhkarDeckReader';
 import { AuthModal } from './components/AuthModal';
 import { DashboardView } from './components/DashboardView';
 import { FocusLockOverlay } from './components/FocusLockOverlay';
@@ -21,6 +22,11 @@ import {
 } from './data/arabicFonts';
 import { type NightSunnahId } from './data/nightSunnah';
 import {
+  BEDTIME_DUAS_DECK,
+  buildPostFardAdhkarDeck,
+} from './data/sunnahAdhkar';
+import {
+  FARD_PRAYERS,
   getRequiredWeeklyIds,
   WEEKLY_JUMUAH_ITEMS,
   type SunnahRoutineSpec,
@@ -36,6 +42,7 @@ import {
   pushProfileToCloud,
   syncAndMergeOnSignIn,
 } from './services/cloudSync';
+import type { FardPrayerId } from './services/prayerTimes';
 import {
   loadNightReminderPrefs,
   saveNightReminderPrefs,
@@ -47,13 +54,17 @@ import {
   creditReadingActivity,
   getRequiredNightIds,
   loadDashboardState,
+  markBedtimeDuasCompleted,
+  markPostFardAdhkarCompleted,
   recordDailyRoutineProgress,
   saveDashboardState,
+  toggleFardPrayerLog,
   toggleNightSunnahItem,
   toggleWeeklyJumuahItem,
   updateDashboardProfile,
   type DashboardProfile,
   type DashboardState,
+  type PrayerOnTimeWindowMinutes,
 } from './storage/dashboardStore';
 import {
   clearQuranProgress,
@@ -96,6 +107,8 @@ export const App: React.FC = () => {
   const [activeNightSunnahId, setActiveNightSunnahId] = useState<NightSunnahId | null>(null);
   const [activeWeeklyItemId, setActiveWeeklyItemId] = useState<WeeklyJumuahId | null>(null);
   const [activeDailyRoutine, setActiveDailyRoutine] = useState<SunnahRoutineSpec | null>(null);
+  const [activePostFardPrayer, setActivePostFardPrayer] = useState<FardPrayerId | null>(null);
+  const [activeBedtimeDuas, setActiveBedtimeDuas] = useState<boolean>(false);
   const [activeFocusMinutes, setActiveFocusMinutes] = useState<number | null>(null);
   const [dashboardCelebration, setDashboardCelebration] = useState<{
     title: string;
@@ -111,8 +124,14 @@ export const App: React.FC = () => {
   } | null>(null);
 
   const dashboardMetrics = useMemo(
-    () => computeDashboardMetrics(dashboardState, prayer.schedule.now, prayer.schedule.jumuahWeekKey),
-    [dashboardState, prayer.schedule.now, prayer.schedule.jumuahWeekKey]
+    () =>
+      computeDashboardMetrics(
+        dashboardState,
+        prayer.schedule.now,
+        prayer.schedule.jumuahWeekKey,
+        prayer.schedule
+      ),
+    [dashboardState, prayer.schedule]
   );
   const requiredNightIds = useMemo(
     () => getRequiredNightIds(dashboardState.profile.nightGoalPreset),
@@ -152,6 +171,8 @@ export const App: React.FC = () => {
     () => loadQuranProgress()?.arabicFont ?? DEFAULT_ARABIC_FONT_ID
   );
   const [activeSurahNumber, setActiveSurahNumber] = useState<number | null>(null);
+  const [isQuranReaderExpanded, setIsQuranReaderExpanded] = useState<boolean>(false);
+  const [quranPauseToken, setQuranPauseToken] = useState<number>(0);
   const [quranInitialAyah, setQuranInitialAyah] = useState<number>(1);
   const [quranAutoPlay, setQuranAutoPlay] = useState<boolean>(false);
   const [quranSessionId, setQuranSessionId] = useState<number>(0);
@@ -188,15 +209,68 @@ export const App: React.FC = () => {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const view = params.get('view');
-    if (view === 'night-sunnah') {
+    if (view === 'bedtime-duas') {
+      setMode('dashboard');
+      setActiveBedtimeDuas(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (view === 'night-sunnah') {
       setMode('dashboard');
       setActiveNightSunnahId('ayatul-kursi');
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (view === 'post-fard') {
+      setMode('dashboard');
+      setActivePostFardPrayer(prayer.schedule.currentFardPrayer);
       window.history.replaceState({}, '', window.location.pathname);
     } else if (view === 'reels') {
       setMode('reels');
       window.history.replaceState({}, '', window.location.pathname);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-trigger bedtime duas reminder notification when user's scheduled local bedtime arrives
+  useEffect(() => {
+    if (!reminderPrefs.enabled) return;
+
+    const checkBedtime = () => {
+      const now = new Date();
+      const [targetH, targetM] = reminderPrefs.time.split(':').map(Number);
+      if (Number.isNaN(targetH) || Number.isNaN(targetM)) return;
+
+      const todayKey = getLocalDateKey(now);
+      const firedKey = `quran_bedtime_fired_${todayKey}`;
+      if (localStorage.getItem(firedKey)) return;
+
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const targetMinutes = targetH * 60 + targetM;
+      if (nowMinutes >= targetMinutes && nowMinutes <= targetMinutes + 15) {
+        const log = dashboardStateRef.current.logsByDate[todayKey];
+        if (log?.bedtimeDuasCompleted && log?.nightSunnahGoalMet) return;
+
+        localStorage.setItem(firedKey, '1');
+        showNotice(
+          'Bedtime Sunnah time: “Bismika Allahumma amootu wa ahyaa” — Opening your Bedtime Duas!'
+        );
+        setMode('dashboard');
+        setActiveBedtimeDuas(true);
+
+        if ('serviceWorker' in navigator && Notification.permission === 'granted') {
+          void navigator.serviceWorker.getRegistration().then((reg) => {
+            void reg?.showNotification('🌙 Bedtime Duas & Night Sunnah', {
+              body: '“Bismika Allahumma amootu wa ahyaa” — Tap to recite your Before-Sleep Duas, Tasbih & Night Surahs.',
+              icon: '/icon-192.png',
+              tag: 'night-sunnah-reminder',
+              data: { url: '/?view=bedtime-duas' },
+            });
+          });
+        }
+      }
+    };
+
+    checkBedtime();
+    const timer = window.setInterval(checkBedtime, 30_000);
+    return () => window.clearInterval(timer);
+  }, [reminderPrefs.enabled, reminderPrefs.time, showNotice]);
 
   // Supabase Auth session hydration & two-way cloud merge on sign-in
   useEffect(() => {
@@ -306,6 +380,8 @@ export const App: React.FC = () => {
     setActiveNightSunnahId(null);
     setActiveWeeklyItemId(null);
     setActiveDailyRoutine(null);
+    setActivePostFardPrayer(null);
+    setActiveBedtimeDuas(false);
     setPlaylistOpen(false);
     setBannerNotice(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -552,28 +628,121 @@ export const App: React.FC = () => {
   );
 
   const handleStartNightSunnah = useCallback((startItemId?: NightSunnahId) => {
+    setQuranPauseToken((t) => t + 1);
+    setIsQuranReaderExpanded(false);
     setMode('dashboard');
     saveAppMode('dashboard');
     setActiveWeeklyItemId(null);
     setActiveDailyRoutine(null);
+    setActivePostFardPrayer(null);
+    setActiveBedtimeDuas(false);
     setActiveNightSunnahId(startItemId ?? 'ayatul-kursi');
   }, []);
 
   const handleStartWeeklyJumuah = useCallback((startItemId?: WeeklyJumuahId) => {
+    setQuranPauseToken((t) => t + 1);
+    setIsQuranReaderExpanded(false);
     setMode('dashboard');
     saveAppMode('dashboard');
     setActiveNightSunnahId(null);
     setActiveDailyRoutine(null);
+    setActivePostFardPrayer(null);
+    setActiveBedtimeDuas(false);
     setActiveWeeklyItemId(startItemId ?? 'kahf');
   }, []);
 
   const handleOpenDailyReader = useCallback((routine: SunnahRoutineSpec) => {
+    setQuranPauseToken((t) => t + 1);
+    setIsQuranReaderExpanded(false);
     setMode('dashboard');
     saveAppMode('dashboard');
     setActiveNightSunnahId(null);
     setActiveWeeklyItemId(null);
+    setActivePostFardPrayer(null);
+    setActiveBedtimeDuas(false);
     setActiveDailyRoutine(routine);
   }, []);
+
+  const handleOpenPostFardAdhkar = useCallback((prayerId: FardPrayerId) => {
+    setQuranPauseToken((t) => t + 1);
+    setIsQuranReaderExpanded(false);
+    setMode('dashboard');
+    saveAppMode('dashboard');
+    setActiveNightSunnahId(null);
+    setActiveWeeklyItemId(null);
+    setActiveDailyRoutine(null);
+    setActiveBedtimeDuas(false);
+    setActivePostFardPrayer(prayerId);
+  }, []);
+
+  const handleOpenBedtimeDuas = useCallback(() => {
+    setQuranPauseToken((t) => t + 1);
+    setIsQuranReaderExpanded(false);
+    setMode('dashboard');
+    saveAppMode('dashboard');
+    setActiveNightSunnahId(null);
+    setActiveWeeklyItemId(null);
+    setActiveDailyRoutine(null);
+    setActivePostFardPrayer(null);
+    setActiveBedtimeDuas(true);
+  }, []);
+
+  const handleToggleFardPrayer = useCallback(
+    (prayerId: FardPrayerId, startTime: Date) => {
+      const now = new Date();
+      const todayKey = getLocalDateKey(now);
+      const prevLogged = Boolean(dashboardStateRef.current.logsByDate[todayKey]?.fardPrayers?.[prayerId]);
+      const next = toggleFardPrayerLog(dashboardStateRef.current, prayerId, startTime, now, todayKey);
+      setDashboardState(next);
+
+      const entry = next.logsByDate[todayKey]?.fardPrayers?.[prayerId];
+      const prayerLabel = FARD_PRAYERS.find((p) => p.id === prayerId)?.label ?? prayerId;
+      if (!prevLogged && entry) {
+        showNotice(
+          entry.status === 'on-time'
+            ? `${prayerLabel} logged on time (+${entry.minutesAfterStart}m)! Tap “Post-Salat Adhkar” to finish your Sunnah remembrance.`
+            : `${prayerLabel} logged as prayed late. Stay steady for your next prayer!`
+        );
+      }
+      const todayLog = next.logsByDate[todayKey];
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
+    },
+    [authUser, showNotice]
+  );
+
+  const handleChangePrayerWindowMinutes = useCallback(
+    (minutes: PrayerOnTimeWindowMinutes) => {
+      handleUpdateProfile({ prayerWindowMinutes: minutes });
+    },
+    [handleUpdateProfile]
+  );
+
+  const handleCompletePostFardAdhkar = useCallback(
+    (prayerId: FardPrayerId) => {
+      setDashboardState((prev) => {
+        const next = markPostFardAdhkarCompleted(prev, prayerId);
+        const todayLog = next.logsByDate[getLocalDateKey()];
+        if (authUser && todayLog) {
+          void pushDayLogToCloud(authUser.id, todayLog);
+        }
+        return next;
+      });
+    },
+    [authUser]
+  );
+
+  const handleCompleteBedtimeDuas = useCallback(() => {
+    setDashboardState((prev) => {
+      const next = markBedtimeDuasCompleted(prev, true);
+      const todayLog = next.logsByDate[getLocalDateKey()];
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
+      return next;
+    });
+  }, [authUser]);
 
   // =========================================================================
   // Built-In Quran Read-Along Handlers
@@ -654,14 +823,22 @@ export const App: React.FC = () => {
     (surahNumber: number, ayahNumber: number, autoPlay: boolean) => {
       setBannerNotice(null);
       setActiveNightSunnahId(null);
+      setActiveWeeklyItemId(null);
+      setActiveDailyRoutine(null);
+      setActivePostFardPrayer(null);
+      setActiveBedtimeDuas(false);
       setMode('quran');
       saveAppMode('quran');
+      setIsQuranReaderExpanded(true);
+      if (activeSurahNumber === surahNumber) {
+        return;
+      }
       setActiveSurahNumber(surahNumber);
       setQuranInitialAyah(ayahNumber);
       setQuranAutoPlay(autoPlay);
       setQuranSessionId((id) => id + 1);
     },
-    []
+    [activeSurahNumber]
   );
 
   const handleSelectSurah = useCallback(
@@ -684,15 +861,17 @@ export const App: React.FC = () => {
   }, [quranProgress, openSurah]);
 
   const handleStartFocusSession = useCallback(
-    (minutes: number, target: 'continue' | 'night-sunnah') => {
+    (minutes: number, target: 'continue' | 'night-sunnah' | 'bedtime-duas') => {
       setActiveFocusMinutes(minutes);
-      if (target === 'night-sunnah') {
+      if (target === 'bedtime-duas') {
+        handleOpenBedtimeDuas();
+      } else if (target === 'night-sunnah') {
         handleStartNightSunnah('ayatul-kursi');
       } else {
         handleContinueQuran();
       }
     },
-    [handleStartNightSunnah, handleContinueQuran]
+    [handleOpenBedtimeDuas, handleStartNightSunnah, handleContinueQuran]
   );
 
   const handleSaveQuranAyahProgress = useCallback(
@@ -836,10 +1015,17 @@ export const App: React.FC = () => {
     showNotice('Quran reading progress has been reset.');
   }, [showNotice]);
 
+  const isQuranMinimized =
+    activeSurahNumber !== null && !(mode === 'quran' && isQuranReaderExpanded);
+
   const isInReaderView = Boolean(
     (mode === 'dashboard' &&
-      (activeNightSunnahId || activeWeeklyItemId || activeDailyRoutine)) ||
-      (mode === 'quran' && activeSurahNumber !== null)
+      (activeNightSunnahId ||
+        activeWeeklyItemId ||
+        activeDailyRoutine ||
+        activePostFardPrayer ||
+        activeBedtimeDuas)) ||
+      (mode === 'quran' && activeSurahNumber !== null && isQuranReaderExpanded)
   );
 
   const hasActiveSunnahBadge =
@@ -847,7 +1033,11 @@ export const App: React.FC = () => {
     (prayer.schedule.isJumuahWindow && !dashboardMetrics.weeklyJumuahCompletedThisWeek);
 
   return (
-    <div className={`app-shell ${isInReaderView ? 'app-shell-reader' : ''}`}>
+    <div
+      className={`app-shell ${isInReaderView ? 'app-shell-reader' : ''} ${
+        isQuranMinimized ? 'app-shell-has-mini-player' : ''
+      }`}
+    >
       {activeFocusMinutes !== null ? (
         <FocusLockOverlay
           durationMinutes={activeFocusMinutes}
@@ -872,7 +1062,9 @@ export const App: React.FC = () => {
             setActiveNightSunnahId(null);
             setActiveWeeklyItemId(null);
             setActiveDailyRoutine(null);
-            setActiveSurahNumber(null);
+            setActivePostFardPrayer(null);
+            setActiveBedtimeDuas(false);
+            setIsQuranReaderExpanded(false);
           }}
         />
       )}
@@ -885,7 +1077,59 @@ export const App: React.FC = () => {
         )}
 
         {mode === 'dashboard' ? (
-          activeNightSunnahId ? (
+          activePostFardPrayer ? (
+            (() => {
+              const deck = buildPostFardAdhkarDeck(activePostFardPrayer);
+              return (
+                <AdhkarDeckReader
+                  key={`post-fard-${activePostFardPrayer}`}
+                  title={deck.title}
+                  subtitle={deck.subtitle}
+                  badgeLabel="Post-Salat Adhkar"
+                  steps={deck.steps}
+                  reciterId={selectedReciterId}
+                  todayHasanat={dashboardMetrics.todayHasanat}
+                  streakCount={Math.max(1, dashboardMetrics.prayerOnTimeConsecutive)}
+                  streakLabel="On-Time Prayers"
+                  streakUnitSingular="prayer"
+                  streakUnitPlural="prayers"
+                  celebrationTitle={`MashaAllah! ${deck.title} Complete`}
+                  celebrationSubtitle="May Allah accept your obligatory prayer and every word of your remembrance."
+                  celebrationDuaQuote="“Allahumma a‘inni ‘ala dhikrika wa shukrika wa husni ‘ibadatika”"
+                  celebrationDuaMeaning="O Allah, help me to remember You, thank You, and worship You well."
+                  onAyahAudioCompleted={handleCreditAyahLetters}
+                  onDeckCompleted={() => handleCompletePostFardAdhkar(activePostFardPrayer)}
+                  onBackDashboard={() => setActivePostFardPrayer(null)}
+                />
+              );
+            })()
+          ) : activeBedtimeDuas ? (
+            <AdhkarDeckReader
+              key="bedtime-duas"
+              title="Before-Sleep Sunnah Duas"
+              subtitle="Authentic Prophetic duas & bedtime Tasbih (33 / 33 / 34) before going to bed"
+              badgeLabel="Bedtime Duas"
+              steps={BEDTIME_DUAS_DECK}
+              reciterId={selectedReciterId}
+              todayHasanat={dashboardMetrics.todayHasanat}
+              streakCount={Math.max(1, dashboardMetrics.nightStreakCurrent)}
+              streakLabel="Night Streak"
+              streakUnitSingular="night"
+              streakUnitPlural="nights"
+              celebrationTitle="MashaAllah! Bedtime Duas Complete"
+              celebrationSubtitle="Continue directly into your Before-Sleep Quran protection verses (Ayatul Kursi, Al-Baqarah 285–286 & Three Quls)."
+              celebrationDuaQuote="“Bismika Allahumma amootu wa ahyaa”"
+              celebrationDuaMeaning="In Your name, O Allah, I die and I live."
+              followUpActionLabel="Continue to Night Sunnah Verses →"
+              onFollowUpAction={() => {
+                setActiveBedtimeDuas(false);
+                handleStartNightSunnah('ayatul-kursi');
+              }}
+              onAyahAudioCompleted={handleCreditAyahLetters}
+              onDeckCompleted={handleCompleteBedtimeDuas}
+              onBackDashboard={() => setActiveBedtimeDuas(false)}
+            />
+          ) : activeNightSunnahId ? (
             <NightSunnahReader
               initialItemId={activeNightSunnahId}
               completedIds={dashboardMetrics.todayLog.nightSunnahCompletedIds}
@@ -994,6 +1238,10 @@ export const App: React.FC = () => {
               onToggleDailyRoutine={handleToggleDailyRoutine}
               onIncrementDailyRoutine={(id) => handleIncrementDailyRoutine(id, true)}
               onOpenDailyReader={handleOpenDailyReader}
+              onToggleFardPrayer={handleToggleFardPrayer}
+              onChangePrayerWindowMinutes={handleChangePrayerWindowMinutes}
+              onOpenPostFardAdhkar={handleOpenPostFardAdhkar}
+              onOpenBedtimeDuas={handleOpenBedtimeDuas}
               onRequestGpsLocation={() => void prayer.requestGpsLocation()}
               onResetPrayerLocation={prayer.resetToAutoLocation}
               onChangePrayerMethod={prayer.setMethod}
@@ -1009,34 +1257,7 @@ export const App: React.FC = () => {
             arabicFont={arabicFont}
             onArabicFontChange={handleArabicFontChange}
           />
-        ) : activeSurahNumber !== null ? (
-          <QuranReadAlongPlayer
-            surahNumber={activeSurahNumber}
-            initialAyahNumber={quranInitialAyah}
-            autoPlayOnLoad={quranAutoPlay}
-            playbackSessionId={quranSessionId}
-            reciterId={selectedReciterId}
-            playbackRate={quranPlaybackRate}
-            showTransliteration={showTransliteration}
-            showTranslation={showTranslation}
-            arabicFontSize={arabicFontSize}
-            arabicFont={arabicFont}
-            isCompleted={quranCompletedSurahs.includes(activeSurahNumber)}
-            onReciterChange={handleSelectReciter}
-            onPlaybackRateChange={handleQuranRateChange}
-            onToggleTransliteration={handleToggleTransliteration}
-            onToggleTranslation={handleToggleTranslation}
-            onFontSizeChange={handleFontSizeChange}
-            onArabicFontChange={handleArabicFontChange}
-            onSaveAyahProgress={handleSaveQuranAyahProgress}
-            onAyahRecited={handleCreditAyahLetters}
-            onSurahCompleted={handleSurahCompleted}
-            onNavigateSurah={(nextNum, autoPlay) => openSurah(nextNum, 1, autoPlay)}
-            onToggleSurahDrawer={() => setPlaylistOpen(true)}
-            onToggleShortcutsModal={() => setShortcutsOpen(true)}
-            onBackHome={() => setActiveSurahNumber(null)}
-          />
-        ) : (
+        ) : activeSurahNumber !== null && isQuranReaderExpanded ? null : (
           <div className="home-stack">
             {quranProgress && (
               <QuranContinueHero
@@ -1060,6 +1281,57 @@ export const App: React.FC = () => {
               onResetProgress={handleResetQuranProgress}
             />
           </div>
+        )}
+
+        {/* Persistent Quran Player — stays mounted for uninterrupted background audio & mini-player */}
+        {activeSurahNumber !== null && (
+          <QuranReadAlongPlayer
+            surahNumber={activeSurahNumber}
+            initialAyahNumber={quranInitialAyah}
+            autoPlayOnLoad={quranAutoPlay}
+            playbackSessionId={quranSessionId}
+            reciterId={selectedReciterId}
+            playbackRate={quranPlaybackRate}
+            showTransliteration={showTransliteration}
+            showTranslation={showTranslation}
+            arabicFontSize={arabicFontSize}
+            arabicFont={arabicFont}
+            isCompleted={quranCompletedSurahs.includes(activeSurahNumber)}
+            minimized={isQuranMinimized}
+            externalPauseToken={quranPauseToken}
+            onReciterChange={handleSelectReciter}
+            onPlaybackRateChange={handleQuranRateChange}
+            onToggleTransliteration={handleToggleTransliteration}
+            onToggleTranslation={handleToggleTranslation}
+            onFontSizeChange={handleFontSizeChange}
+            onArabicFontChange={handleArabicFontChange}
+            onSaveAyahProgress={handleSaveQuranAyahProgress}
+            onAyahRecited={handleCreditAyahLetters}
+            onSurahCompleted={handleSurahCompleted}
+            onNavigateSurah={(nextNum, autoPlay) => {
+              setActiveSurahNumber(nextNum);
+              setQuranInitialAyah(1);
+              setQuranAutoPlay(autoPlay);
+              setQuranSessionId((id) => id + 1);
+            }}
+            onToggleSurahDrawer={() => setPlaylistOpen(true)}
+            onToggleShortcutsModal={() => setShortcutsOpen(true)}
+            onBackHome={() => setIsQuranReaderExpanded(false)}
+            onExpandPlayer={() => {
+              setMode('quran');
+              saveAppMode('quran');
+              setActiveNightSunnahId(null);
+              setActiveWeeklyItemId(null);
+              setActiveDailyRoutine(null);
+              setActivePostFardPrayer(null);
+              setActiveBedtimeDuas(false);
+              setIsQuranReaderExpanded(true);
+            }}
+            onClosePlayer={() => {
+              setActiveSurahNumber(null);
+              setIsQuranReaderExpanded(false);
+            }}
+          />
         )}
       </main>
 

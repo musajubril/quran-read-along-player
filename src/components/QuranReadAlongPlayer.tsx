@@ -12,6 +12,7 @@ import {
   Keyboard,
   Languages,
   ListVideo,
+  Maximize2,
   Mic,
   Pause,
   Play,
@@ -50,6 +51,7 @@ import { RepeatAfterMeBar } from './RepeatAfterMeBar';
 import { TafsirContextSheet, type TafsirSheetTab } from './TafsirContextSheet';
 import {
   fetchSurahDetail,
+  getReciterById,
   toArabicIndicDigits,
 } from '../services/quranApi';
 import { fetchSurahAsbabAlNuzul } from '../services/tafsirApi';
@@ -94,6 +96,10 @@ interface QuranReadAlongPlayerProps {
   onToggleSurahDrawer: () => void;
   onToggleShortcutsModal: () => void;
   onBackHome: () => void;
+  minimized?: boolean;
+  externalPauseToken?: number;
+  onExpandPlayer?: () => void;
+  onClosePlayer?: () => void;
 }
 
 const FONT_SIZES: Array<{ key: QuranReadingProgress['arabicFontSize']; label: string }> = [
@@ -128,6 +134,10 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   onToggleSurahDrawer,
   onToggleShortcutsModal,
   onBackHome,
+  minimized = false,
+  externalPauseToken = 0,
+  onExpandPlayer,
+  onClosePlayer,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const preloadAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -302,8 +312,19 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
 
   const revelationOrder = useMemo(() => getSurahRevelationOrder(surahNumber), [surahNumber]);
   const seerahEra = useMemo(() => getSurahSeerahEra(surahNumber), [surahNumber]);
+  const reciterInfo = useMemo(() => getReciterById(reciterId), [reciterId]);
 
   const activeAyah = detail ? detail.ayahs[activeAyahIndex] ?? null : null;
+
+  // Pause Quran recitation cleanly if another audio reader (e.g. Sunnah Routine) starts
+  useEffect(() => {
+    if (externalPauseToken === 0) return;
+    const audio = audioRef.current;
+    if (audio && !audio.paused) {
+      shouldPlayNextLoadRef.current = false;
+      audio.pause();
+    }
+  }, [externalPauseToken]);
 
   // Load current Ayah audio into <audio>, preserve pitch & speed, and preload the next Ayah
   useEffect(() => {
@@ -352,9 +373,9 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     applyPlaybackSettings(audio, playbackRate);
   }, [playbackRate, applyPlaybackSettings]);
 
-  // Auto-scroll active Ayah cleanly into view (keep Surah header visible when on Ayah 1)
+  // Auto-scroll active Ayah cleanly into view (skip when minimized in background mini-player)
   useEffect(() => {
-    if (!autoScroll || !activeAyah) return;
+    if (minimized || !autoScroll || !activeAyah) return;
     if (activeAyah.numberInSurah === 1) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -363,7 +384,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [activeAyah, autoScroll]);
+  }, [activeAyah, autoScroll, minimized]);
 
   // Emergency auto-save on tab hide / window close / unmount
   useEffect(() => {
@@ -609,8 +630,9 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     });
   }, [showToast]);
 
-  // Global keyboard shortcuts for Built-In Quran Player
+  // Global keyboard shortcuts for Built-In Quran Player (disabled while minimized)
   useEffect(() => {
+    if (minimized) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (
@@ -685,7 +707,42 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     markLoopB,
     clearLoop,
     onToggleShortcutsModal,
+    minimized,
   ]);
+
+  // Native OS lock-screen & headphone controls via Media Session API
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !detail || !activeAyah) {
+      return;
+    }
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `${detail.surah.englishName} · Ayah ${activeAyah.numberInSurah}/${detail.surah.numberOfAyahs}`,
+        artist: reciterInfo.englishName,
+        album: 'Quran Read-Along',
+        artwork: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      });
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      navigator.mediaSession.setActionHandler('play', () => {
+        const audio = audioRef.current;
+        if (audio && audio.paused) {
+          shouldPlayNextLoadRef.current = true;
+          void audio.play().catch(() => setIsPlaying(false));
+        }
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        shouldPlayNextLoadRef.current = false;
+        audioRef.current?.pause();
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => goPrevAyah());
+      navigator.mediaSession.setActionHandler('nexttrack', () => goNextAyah());
+    } catch {
+      // Ignore browsers with partial MediaSession support
+    }
+  }, [detail, activeAyah, reciterInfo.englishName, isPlaying, goPrevAyah, goNextAyah]);
 
   const surahProgressPercent = useMemo(() => {
     if (!detail || detail.ayahs.length === 0) return 0;
@@ -695,9 +752,29 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   const ayahPercent =
     ayahDuration > 0 ? Math.min(100, (ayahTime / ayahDuration) * 100) : 0;
 
+  const handleBackFromFullReader = () => {
+    persistCurrentAyah();
+    if (isPlaying || ayahTime > 0) {
+      onBackHome();
+    } else if (onClosePlayer) {
+      onClosePlayer();
+    } else {
+      onBackHome();
+    }
+  };
+
+  const handleDismissMiniPlayer = () => {
+    persistCurrentAyah();
+    shouldPlayNextLoadRef.current = false;
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+    onClosePlayer?.();
+  };
+
   return (
-    <section className="quran-player-shell" aria-label="Quran Read-Along Reader">
-      {/* Hidden synced HTML5 audio element */}
+    <>
+      {/* Persistent synced HTML5 audio element — stays mounted across Full & Mini-Player views */}
       <audio
         ref={audioRef}
         preload="auto"
@@ -730,16 +807,106 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         onError={handleAudioError}
       />
 
+      {minimized ? (
+        detail ? (
+          <aside className="quran-mini-player" aria-label="Background Quran Audio Player">
+            <div className="mini-player-progress" aria-hidden="true">
+              <div
+                className="mini-player-progress-fill"
+                style={{ width: `${surahProgressPercent}%` }}
+              />
+            </div>
+
+            <div className="mini-player-inner">
+              <button
+                type="button"
+                className="mini-player-info"
+                onClick={onExpandPlayer}
+                title="Open full Surah Mushaf view"
+              >
+                <span
+                  className={`mini-player-eq ${isPlaying ? 'mini-player-eq-active' : ''}`}
+                  aria-hidden="true"
+                >
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <span className="mini-player-text">
+                  <span className="mini-player-title">
+                    {detail.surah.englishName} · Ayah {activeAyahIndex + 1}/
+                    {detail.surah.numberOfAyahs}
+                  </span>
+                  <span className="mini-player-sub">
+                    {reciterInfo.englishName}
+                    {isBuffering ? ' · Buffering...' : isPlaying ? ' · Listening' : ' · Paused'}
+                  </span>
+                </span>
+              </button>
+
+              <div className="mini-player-controls">
+                <button
+                  type="button"
+                  className="mini-ctrl-btn"
+                  onClick={goPrevAyah}
+                  aria-label="Previous Ayah"
+                  title="Previous Ayah"
+                >
+                  <SkipBack size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="mini-ctrl-play"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? 'Pause recitation' : 'Play recitation'}
+                  title={isPlaying ? 'Pause' : 'Play'}
+                >
+                  {isPlaying ? (
+                    <Pause size={16} fill="currentColor" />
+                  ) : (
+                    <Play size={16} fill="currentColor" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="mini-ctrl-btn"
+                  onClick={goNextAyah}
+                  aria-label="Next Ayah"
+                  title="Next Ayah"
+                >
+                  <SkipForward size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="mini-ctrl-btn mini-ctrl-expand"
+                  onClick={onExpandPlayer}
+                  aria-label="Open full Quran reader"
+                  title="Open full Quran reader"
+                >
+                  <Maximize2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="mini-ctrl-btn"
+                  onClick={handleDismissMiniPlayer}
+                  aria-label="Stop and close player"
+                  title="Stop and close player"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          </aside>
+        ) : null
+      ) : (
+        <section className="quran-player-shell" aria-label="Quran Read-Along Reader">
       {/* Top Reader Toolbar */}
       <div className="player-topbar">
         <div className="player-topbar-left">
           <button
             type="button"
             className="btn-ghost btn-sm"
-            onClick={() => {
-              persistCurrentAyah();
-              onBackHome();
-            }}
+            onClick={handleBackFromFullReader}
           >
             <ChevronLeft size={16} />
             <span>Surahs</span>
@@ -1364,6 +1531,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           onClose={() => setTafsirSheet((prev) => ({ ...prev, open: false }))}
         />
       )}
-    </section>
+        </section>
+      )}
+    </>
   );
 };

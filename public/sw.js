@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-read-along-shell-v3';
+const CACHE_NAME = 'quran-read-along-shell-v4';
 const API_CACHE_NAME = 'quran-read-along-api-v1';
 const FONT_CACHE_NAME = 'quran-read-along-fonts-v1';
 
@@ -120,9 +120,9 @@ self.addEventListener('fetch', (event) => {
 // Handle incoming Web Push notifications for Bedtime Night Sunnah Reminders
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Before-Sleep Sunnah Verses',
-    body: 'Take a peaceful moment to recite Ayatul Kursi, the last two verses of Al-Baqarah, and the Three Quls before sleeping.',
-    url: '/?view=night-sunnah',
+    title: '🌙 Bedtime Duas & Night Sunnah',
+    body: '“Bismika Allahumma amootu wa ahyaa” — Tap to open your Before-Sleep Duas, Tasbih (33/33/34), Ayatul Kursi & Three Quls.',
+    url: '/?view=bedtime-duas',
   };
 
   if (event.data) {

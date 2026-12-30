@@ -33,7 +33,10 @@ interface BedtimeReminderCardProps {
   prefs: NightReminderPrefs;
   userId: string | null;
   onUpdatePrefs: (patch: Partial<NightReminderPrefs>) => void;
-  onStartFocusSession: (minutes: number, target: 'continue' | 'night-sunnah') => void;
+  onStartFocusSession: (
+    minutes: number,
+    target: 'continue' | 'night-sunnah' | 'bedtime-duas'
+  ) => void;
 }
 
 const REMINDER_TIME_OPTIONS = [
@@ -64,7 +67,9 @@ export const BedtimeReminderCard: React.FC<BedtimeReminderCardProps> = ({
   const [isTesting, setIsTesting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [focusTarget, setFocusTarget] = useState<'continue' | 'night-sunnah'>('night-sunnah');
+  const [focusTarget, setFocusTarget] = useState<'continue' | 'night-sunnah' | 'bedtime-duas'>(
+    'bedtime-duas'
+  );
   const [showAutomationGuide, setShowAutomationGuide] = useState(false);
 
   const pushSupported = supportsWebPush();
@@ -122,9 +127,10 @@ export const BedtimeReminderCard: React.FC<BedtimeReminderCardProps> = ({
             <Bell size={19} />
           </span>
           <div>
-            <h3 className="streak-title">Bedtime Sunnah Reminders</h3>
+            <h3 className="streak-title">Bedtime Duas & Night Sunnah Reminders</h3>
             <p className="streak-sub">
-              Get a gentle nightly notification to recite your before-sleep Sunnah verses
+              Pushes your before-sleep duas (“Bismika Allahumma amootu wa ahyaa”) & opens straight
+              into Bedtime Duas and Night Surahs
             </p>
           </div>
         </div>
@@ -260,12 +266,15 @@ export const BedtimeReminderCard: React.FC<BedtimeReminderCardProps> = ({
             <span className="dash-editor-label">Open Directly Into</span>
             <Select
               value={focusTarget}
-              onValueChange={(v) => setFocusTarget(v as 'continue' | 'night-sunnah')}
+              onValueChange={(v) =>
+                setFocusTarget(v as 'continue' | 'night-sunnah' | 'bedtime-duas')
+              }
             >
               <SelectTrigger className="w-full" aria-label="Focus session target">
                 <SelectValue placeholder="Target" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="bedtime-duas">Bedtime Duas → Night Sunnah</SelectItem>
                 <SelectItem value="night-sunnah">Night Sunnah Verses</SelectItem>
                 <SelectItem value="continue">Continue Reading Bookmark</SelectItem>
               </SelectContent>
@@ -304,7 +313,7 @@ export const BedtimeReminderCard: React.FC<BedtimeReminderCardProps> = ({
                 <strong>iPhone (Apple Shortcuts):</strong> Open <em>Shortcuts → Automation → + →
                 Time of Day</em> ({prefs.time} Daily) → Add Action <strong>Set Focus</strong>{' '}
                 (Do Not Disturb) + Add Action <strong>Open URL</strong>:{' '}
-                <code>https://quran-read-along-player.vercel.app/?view=night-sunnah</code>.
+                <code>https://quran-read-along-player.vercel.app/?view=bedtime-duas</code>.
               </li>
               <li>
                 <strong>Android (Modes & Routines):</strong> Open <em>Settings → Modes &

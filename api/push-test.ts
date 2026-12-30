@@ -60,11 +60,11 @@ export default async function handler(
     setVapidDetails(subject, publicKey, privateKey);
 
     const payload = JSON.stringify({
-      title: req.body?.title || 'Before-Sleep Sunnah Reminder',
+      title: req.body?.title || '🌙 Bedtime Duas & Night Sunnah',
       body:
         req.body?.body ||
-        'Peaceful reminder: recite Ayatul Kursi, the last 2 verses of Al-Baqarah, and the Three Quls before sleeping.',
-      url: req.body?.url || '/?view=night-sunnah',
+        '“Bismika Allahumma amootu wa ahyaa” — Tap to open your Before-Sleep Duas, Tasbih (33/33/34), Ayatul Kursi & Three Quls.',
+      url: req.body?.url || '/?view=bedtime-duas',
     });
 
     await sendNotification(subscription, payload);

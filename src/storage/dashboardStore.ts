@@ -11,6 +11,10 @@ import {
   type WeeklyGoalPreset,
   type WeeklyJumuahId,
 } from '../data/sunnahRoutines';
+import type {
+  FardPrayerId,
+  PrayerScheduleSnapshot,
+} from '../services/prayerTimes';
 import {
   addDaysToDateKey,
   getLocalDateKey,
@@ -20,6 +24,22 @@ import {
 const DASHBOARD_STORAGE_KEY = 'quran_dashboard_state_v1';
 
 export type NightSunnahGoalPreset = 'core' | 'complete';
+export type PrayerOnTimeWindowMinutes = 60 | 90;
+
+export interface FardPrayerLogEntry {
+  status: 'on-time' | 'late';
+  loggedAt: number;
+  /** Whole minutes elapsed since prayer start time when logged */
+  minutesAfterStart: number;
+}
+
+export const ALL_FARD_PRAYER_IDS: FardPrayerId[] = [
+  'fajr',
+  'dhuhr',
+  'asr',
+  'maghrib',
+  'isha',
+];
 
 export interface WeeklyJumuahLog {
   /** Canonical Friday YYYY-MM-DD key */
@@ -43,6 +63,12 @@ export interface DailyReadingLog {
   /** Daily Sunnah routines (Post-Fard, Al-Imran, Kafirun/Ikhlas, Morning/Evening Quls, Ikhlas x10) */
   dailyRoutineRepeats?: Record<string, number>;
   dailyRoutineCompletedIds?: string[];
+  /** 5 Daily Fard Prayers log with strict on-time vs late status */
+  fardPrayers?: Partial<Record<FardPrayerId, FardPrayerLogEntry>>;
+  /** Complete Post-Fard Adhkar sessions finished per prayer today */
+  postFardAdhkarCompleted?: FardPrayerId[];
+  /** Bedtime Duas (Before-Sleep Adhkar) completed tonight */
+  bedtimeDuasCompleted?: boolean;
   updatedAt: number;
 }
 
@@ -51,6 +77,8 @@ export interface DashboardProfile {
   dailyHasanatGoal: number;
   nightGoalPreset: NightSunnahGoalPreset;
   weeklyGoalPreset: WeeklyGoalPreset;
+  /** Allowed minutes after adhan to count a Fard prayer as on-time (60 = 1h, 90 = 1.5h) */
+  prayerWindowMinutes: PrayerOnTimeWindowMinutes;
   countRepeatedRecitations: boolean;
 }
 
@@ -95,6 +123,12 @@ export interface DashboardMetrics {
   weeklyStreakCurrent: number;
   weeklyStreakLongest: number;
   weeklyJumuahCompletedThisWeek: boolean;
+  prayerStreakDaysCurrent: number;
+  prayerStreakDaysLongest: number;
+  prayerOnTimeConsecutive: number;
+  prayersOnTimeToday: number;
+  prayersLoggedToday: number;
+  prayerStreakBrokenToday: boolean;
   currentWeekKey: string;
   currentWeekLog: WeeklyJumuahLog;
   todayLog: DailyReadingLog;
@@ -112,6 +146,9 @@ export function createEmptyDayLog(date: string): DailyReadingLog {
     nightSunnahGoalMet: false,
     dailyRoutineRepeats: {},
     dailyRoutineCompletedIds: [],
+    fardPrayers: {},
+    postFardAdhkarCompleted: [],
+    bedtimeDuasCompleted: false,
     updatedAt: Date.now(),
   };
 }
@@ -136,6 +173,7 @@ function getDefaultDashboardState(): DashboardState {
       dailyHasanatGoal: 5000,
       nightGoalPreset: 'core',
       weeklyGoalPreset: 'essential',
+      prayerWindowMinutes: 90,
       countRepeatedRecitations: true,
     },
     logsByDate: {},
@@ -164,6 +202,7 @@ export function loadDashboardState(): DashboardState {
         parsed.profile?.nightGoalPreset === 'complete' ? 'complete' : 'core',
       weeklyGoalPreset:
         parsed.profile?.weeklyGoalPreset === 'complete' ? 'complete' : 'essential',
+      prayerWindowMinutes: parsed.profile?.prayerWindowMinutes === 60 ? 60 : 90,
       countRepeatedRecitations:
         typeof parsed.profile?.countRepeatedRecitations === 'boolean'
           ? parsed.profile.countRepeatedRecitations
@@ -450,6 +489,106 @@ export function toggleWeeklyJumuahItem(
   return nextState;
 }
 
+/**
+ * Logs (or unlogs) one of the 5 daily obligatory (Fard) prayers.
+ * Marks it 'on-time' if logged within `windowMinutes` (60 or 90 min) of local prayer start,
+ * otherwise records it honestly as 'late'.
+ */
+export function toggleFardPrayerLog(
+  state: DashboardState,
+  prayerId: FardPrayerId,
+  prayerStartTime: Date,
+  now: Date = new Date(),
+  dateKey: string = getLocalDateKey(now)
+): DashboardState {
+  const existing = state.logsByDate[dateKey] ?? createEmptyDayLog(dateKey);
+  const existingPrayers = { ...(existing.fardPrayers ?? {}) };
+
+  if (existingPrayers[prayerId]) {
+    delete existingPrayers[prayerId];
+  } else {
+    const elapsedMs = now.getTime() - prayerStartTime.getTime();
+    const elapsedMinutes = Math.max(0, Math.round(elapsedMs / 60000));
+    const windowMs = state.profile.prayerWindowMinutes * 60 * 1000;
+    const isOnTime = elapsedMs <= windowMs;
+
+    existingPrayers[prayerId] = {
+      status: isOnTime ? 'on-time' : 'late',
+      loggedAt: now.getTime(),
+      minutesAfterStart: elapsedMinutes,
+    };
+  }
+
+  const updatedLog: DailyReadingLog = {
+    ...existing,
+    fardPrayers: existingPrayers,
+    updatedAt: Date.now(),
+  };
+
+  const nextState: DashboardState = {
+    ...state,
+    logsByDate: {
+      ...state.logsByDate,
+      [dateKey]: updatedLog,
+    },
+  };
+  saveDashboardState(nextState);
+  return nextState;
+}
+
+/**
+ * Marks the complete Post-Fard Adhkar session done for a specific prayer today.
+ */
+export function markPostFardAdhkarCompleted(
+  state: DashboardState,
+  prayerId: FardPrayerId,
+  dateKey: string = getLocalDateKey()
+): DashboardState {
+  const existing = state.logsByDate[dateKey] ?? createEmptyDayLog(dateKey);
+  const prevList = existing.postFardAdhkarCompleted ?? [];
+  if (prevList.includes(prayerId)) return state;
+
+  const updatedLog: DailyReadingLog = {
+    ...existing,
+    postFardAdhkarCompleted: [...prevList, prayerId],
+    updatedAt: Date.now(),
+  };
+  const nextState: DashboardState = {
+    ...state,
+    logsByDate: {
+      ...state.logsByDate,
+      [dateKey]: updatedLog,
+    },
+  };
+  saveDashboardState(nextState);
+  return nextState;
+}
+
+/**
+ * Marks tonight's Before-Sleep Bedtime Duas completed.
+ */
+export function markBedtimeDuasCompleted(
+  state: DashboardState,
+  completed = true,
+  dateKey: string = getLocalDateKey()
+): DashboardState {
+  const existing = state.logsByDate[dateKey] ?? createEmptyDayLog(dateKey);
+  const updatedLog: DailyReadingLog = {
+    ...existing,
+    bedtimeDuasCompleted: completed,
+    updatedAt: Date.now(),
+  };
+  const nextState: DashboardState = {
+    ...state,
+    logsByDate: {
+      ...state.logsByDate,
+      [dateKey]: updatedLog,
+    },
+  };
+  saveDashboardState(nextState);
+  return nextState;
+}
+
 export function updateDashboardProfile(
   state: DashboardState,
   patch: Partial<DashboardProfile>
@@ -566,7 +705,8 @@ function computeWeeklyStreaks(
 export function computeDashboardMetrics(
   state: DashboardState,
   now: Date = new Date(),
-  activeWeekKey?: string
+  activeWeekKey?: string,
+  prayerSchedule?: PrayerScheduleSnapshot
 ): DashboardMetrics {
   const todayKey = getLocalDateKey(now);
   const currentMonthPrefix = todayKey.slice(0, 7); // YYYY-MM
@@ -588,6 +728,7 @@ export function computeDashboardMetrics(
 
   const activeReadingDates = new Set<string>();
   const nightSunnahDates = new Set<string>();
+  const fullOnTimePrayerDates = new Set<string>();
   let earliestActiveDate: string | null = null;
 
   for (const [dateKey, log] of Object.entries(state.logsByDate)) {
@@ -604,6 +745,13 @@ export function computeDashboardMetrics(
     }
     if (log.nightSunnahGoalMet) {
       nightSunnahDates.add(dateKey);
+    }
+
+    const allFiveOnTime = ALL_FARD_PRAYER_IDS.every(
+      (pid) => log.fardPrayers?.[pid]?.status === 'on-time'
+    );
+    if (allFiveOnTime) {
+      fullOnTimePrayerDates.add(dateKey);
     }
 
     totalHasanat += log.hasanat;
@@ -628,6 +776,89 @@ export function computeDashboardMetrics(
   const readingStreaks = computeStreaks(activeReadingDates, todayKey);
   const nightStreaks = computeStreaks(nightSunnahDates, todayKey);
   const weeklyStreaks = computeWeeklyStreaks(completedWeekSet, currentWeekKey);
+
+  // Strict 5-Daily-Prayer On-Time Streak:
+  // If any arrived prayer today exceeded the 1h / 1.5h window without an on-time log,
+  // the current on-time streak resets immediately to 0.
+  const windowMs = state.profile.prayerWindowMinutes * 60 * 1000;
+  const todayPrayers = todayLog.fardPrayers ?? {};
+  const prayersOnTimeToday = ALL_FARD_PRAYER_IDS.filter(
+    (pid) => todayPrayers[pid]?.status === 'on-time'
+  ).length;
+  const prayersLoggedToday = ALL_FARD_PRAYER_IDS.filter((pid) =>
+    Boolean(todayPrayers[pid])
+  ).length;
+
+  let prayerStreakBrokenToday = false;
+  let prayerOnTimeConsecutive = 0;
+
+  if (prayerSchedule) {
+    const startTimes: Record<FardPrayerId, Date> = {
+      fajr: prayerSchedule.fajr,
+      dhuhr: prayerSchedule.dhuhr,
+      asr: prayerSchedule.asr,
+      maghrib: prayerSchedule.maghrib,
+      isha: prayerSchedule.isha,
+    };
+    const nowMs = now.getTime();
+
+    for (const pid of ALL_FARD_PRAYER_IDS) {
+      const entry = todayPrayers[pid];
+      const deadlineMs = startTimes[pid].getTime() + windowMs;
+      if (entry?.status === 'late') {
+        prayerStreakBrokenToday = true;
+      } else if (!entry && nowMs > deadlineMs) {
+        prayerStreakBrokenToday = true;
+      }
+    }
+
+    // Count consecutive individual on-time prayers going backwards from the latest arrived prayer today
+    const arrivedToday = ALL_FARD_PRAYER_IDS.filter(
+      (pid) => nowMs >= startTimes[pid].getTime()
+    );
+    let hitBreak = false;
+    for (let i = arrivedToday.length - 1; i >= 0; i--) {
+      const pid = arrivedToday[i];
+      const entry = todayPrayers[pid];
+      const deadlineMs = startTimes[pid].getTime() + windowMs;
+      if (entry?.status === 'on-time') {
+        prayerOnTimeConsecutive += 1;
+      } else if (!entry && nowMs <= deadlineMs) {
+        // Currently inside open grace window for this prayer — skip without breaking
+        continue;
+      } else {
+        hitBreak = true;
+        break;
+      }
+    }
+
+    // Walk backwards through prior calendar days for consecutive on-time prayers
+    if (!hitBreak) {
+      let cursor = addDaysToDateKey(todayKey, -1);
+      for (let d = 0; d < 365; d++) {
+        const dayLog = state.logsByDate[cursor];
+        if (!dayLog?.fardPrayers) break;
+        let brokeDay = false;
+        for (let i = ALL_FARD_PRAYER_IDS.length - 1; i >= 0; i--) {
+          const pid = ALL_FARD_PRAYER_IDS[i];
+          if (dayLog.fardPrayers[pid]?.status === 'on-time') {
+            prayerOnTimeConsecutive += 1;
+          } else {
+            brokeDay = true;
+            break;
+          }
+        }
+        if (brokeDay) break;
+        cursor = addDaysToDateKey(cursor, -1);
+      }
+    }
+  }
+
+  const rawPrayerDayStreaks = computeStreaks(fullOnTimePrayerDates, todayKey);
+  const prayerStreakDaysCurrent = prayerStreakBrokenToday
+    ? 0
+    : rawPrayerDayStreaks.current;
+  const prayerStreakDaysLongest = rawPrayerDayStreaks.longest;
 
   // Build 30-day visual calendar showing read days vs missed days clearly
   const last30Days: CalendarDayCell[] = [];
@@ -698,6 +929,12 @@ export function computeDashboardMetrics(
     weeklyStreakCurrent: weeklyStreaks.current,
     weeklyStreakLongest: weeklyStreaks.longest,
     weeklyJumuahCompletedThisWeek: currentWeekLog.goalMet,
+    prayerStreakDaysCurrent,
+    prayerStreakDaysLongest,
+    prayerOnTimeConsecutive,
+    prayersOnTimeToday,
+    prayersLoggedToday,
+    prayerStreakBrokenToday,
     currentWeekKey,
     currentWeekLog,
     todayLog,

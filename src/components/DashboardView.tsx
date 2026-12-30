@@ -42,8 +42,10 @@ import {
   type DashboardMetrics,
   type DashboardProfile,
   type NightSunnahGoalPreset,
+  type PrayerOnTimeWindowMinutes,
 } from '../storage/dashboardStore';
 import type {
+  FardPrayerId,
   PrayerMethodId,
   PrayerScheduleSnapshot,
 } from '../services/prayerTimes';
@@ -58,6 +60,7 @@ import {
 } from '../utils/hasanat';
 import { BedtimeReminderCard } from './BedtimeReminderCard';
 import { DailySunnahSection } from './DailySunnahSection';
+import { FiveDailyPrayersCard } from './FiveDailyPrayersCard';
 import { PrayerTimesBar } from './PrayerTimesBar';
 import { QuranContinueHero } from './QuranContinueHero';
 
@@ -82,12 +85,19 @@ interface DashboardViewProps {
   onToggleDailyRoutine: (routineId: string) => void;
   onIncrementDailyRoutine: (routineId: string) => void;
   onOpenDailyReader: (routine: SunnahRoutineSpec) => void;
+  onToggleFardPrayer: (prayerId: FardPrayerId, startTime: Date) => void;
+  onChangePrayerWindowMinutes: (minutes: PrayerOnTimeWindowMinutes) => void;
+  onOpenPostFardAdhkar: (prayerId: FardPrayerId) => void;
+  onOpenBedtimeDuas: () => void;
   onRequestGpsLocation: () => void;
   onResetPrayerLocation: () => void;
   onChangePrayerMethod: (method: PrayerMethodId) => void;
   onUpdateProfile: (patch: Partial<DashboardProfile>) => void;
   onUpdateReminderPrefs: (patch: Partial<NightReminderPrefs>) => void;
-  onStartFocusSession: (minutes: number, target: 'continue' | 'night-sunnah') => void;
+  onStartFocusSession: (
+    minutes: number,
+    target: 'continue' | 'night-sunnah' | 'bedtime-duas'
+  ) => void;
 }
 
 const DAILY_GOAL_OPTIONS = [
@@ -119,6 +129,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onToggleDailyRoutine,
   onIncrementDailyRoutine,
   onOpenDailyReader,
+  onToggleFardPrayer,
+  onChangePrayerWindowMinutes,
+  onOpenPostFardAdhkar,
+  onOpenBedtimeDuas,
   onRequestGpsLocation,
   onResetPrayerLocation,
   onChangePrayerMethod,
@@ -309,6 +323,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onChangeMethod={onChangePrayerMethod}
       />
 
+      {/* 5 Daily Fard Prayers Tracker & Strict On-Time Streak */}
+      <FiveDailyPrayersCard
+        schedule={prayerSchedule}
+        fardPrayers={metrics.todayLog.fardPrayers ?? {}}
+        postFardAdhkarCompleted={metrics.todayLog.postFardAdhkarCompleted ?? []}
+        windowMinutes={profile.prayerWindowMinutes}
+        prayerStreakDaysCurrent={metrics.prayerStreakDaysCurrent}
+        prayerStreakDaysLongest={metrics.prayerStreakDaysLongest}
+        prayerOnTimeConsecutive={metrics.prayerOnTimeConsecutive}
+        prayersOnTimeToday={metrics.prayersOnTimeToday}
+        prayerStreakBrokenToday={metrics.prayerStreakBrokenToday}
+        onTogglePrayer={onToggleFardPrayer}
+        onChangeWindowMinutes={onChangePrayerWindowMinutes}
+        onOpenPostFardAdhkar={onOpenPostFardAdhkar}
+      />
+
       {/* Continue Reading Hero (if bookmark exists) */}
       {quranProgress && (
         <QuranContinueHero progress={quranProgress} onContinue={onContinueQuran} />
@@ -420,6 +450,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
               <div className="streak-best-pill">Best: {metrics.longestStreak}d</div>
+            </div>
+          </article>
+
+          {/* 5 Daily Prayers On-Time Streak */}
+          <article className="streak-card streak-card-salat">
+            <div className="streak-card-header">
+              <span className="streak-icon-wrap streak-icon-salat">
+                <CheckCircle2 size={20} />
+              </span>
+              <div>
+                <h3 className="streak-title">5 Daily Prayers Streak</h3>
+                <p className="streak-sub">
+                  {metrics.prayerStreakBrokenToday
+                    ? `Window missed today · ${metrics.prayersOnTimeToday}/5 on time`
+                    : `${metrics.prayersOnTimeToday}/5 on time today (${
+                        profile.prayerWindowMinutes === 60 ? '1h' : '1.5h'
+                      } window)`}
+                </p>
+              </div>
+            </div>
+
+            <div className="streak-numbers-row">
+              <div>
+                <span className="streak-big-num">{metrics.prayerOnTimeConsecutive}</span>
+                <span className="streak-unit">
+                  on-time · {metrics.prayerStreakDaysCurrent}d
+                </span>
+              </div>
+              <div className="streak-best-pill">Best: {metrics.prayerStreakDaysLongest}d</div>
             </div>
           </article>
 
@@ -681,9 +740,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         schedule={prayerSchedule}
         completedIds={metrics.todayLog.dailyRoutineCompletedIds ?? []}
         repeatsById={metrics.todayLog.dailyRoutineRepeats ?? {}}
+        postFardAdhkarCompleted={metrics.todayLog.postFardAdhkarCompleted ?? []}
         onToggleDailyRoutine={onToggleDailyRoutine}
         onIncrementDailyRoutine={onIncrementDailyRoutine}
         onOpenDailyReader={onOpenDailyReader}
+        onOpenPostFardAdhkar={onOpenPostFardAdhkar}
       />
 
       {/* Before-Sleep Night Sunnah Routine Checklist — Strictly Visible Maghrib -> Fajr ONLY */}
@@ -726,6 +787,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 ))}
               </div>
+
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={onOpenBedtimeDuas}
+              >
+                <Sparkles size={14} />
+                <span>
+                  {metrics.todayLog.bedtimeDuasCompleted
+                    ? 'Bedtime Duas ✓'
+                    : 'Bedtime Duas (7)'}
+                </span>
+              </button>
 
               <button
                 type="button"

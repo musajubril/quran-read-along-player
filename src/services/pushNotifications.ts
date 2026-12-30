@@ -151,15 +151,20 @@ export async function unsubscribeFromBedtimePush(userId?: string | null): Promis
  */
 export async function sendTestBedtimePush(subscription: PushSubscription): Promise<void> {
   const subJson = subscription.toJSON();
+  const title = '🌙 Bedtime Duas & Night Sunnah';
+  const body =
+    '“Bismika Allahumma amootu wa ahyaa” — Tap to open your Before-Sleep Duas, Tasbih (33/33/34), Ayatul Kursi & Three Quls.';
+  const url = '/?view=bedtime-duas';
+
   try {
     const res = await fetch('/api/push-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         subscription: subJson,
-        title: 'Before-Sleep Sunnah Verses',
-        body: 'Time for Ayatul Kursi, the last 2 verses of Al-Baqarah, and the Three Quls. Tap to open.',
-        url: '/?view=night-sunnah',
+        title,
+        body,
+        url,
       }),
     });
     if (res.ok) return;
@@ -169,10 +174,10 @@ export async function sendTestBedtimePush(subscription: PushSubscription): Promi
 
   const registration = await navigator.serviceWorker.getRegistration();
   if (registration) {
-    await registration.showNotification('Before-Sleep Sunnah Verses', {
-      body: 'Time for Ayatul Kursi, the last 2 verses of Al-Baqarah, and the Three Quls. Tap to open.',
+    await registration.showNotification(title, {
+      body,
       icon: '/icon-192.png',
-      data: { url: '/?view=night-sunnah' },
+      data: { url },
     });
   }
 }
@@ -200,9 +205,9 @@ export function downloadNightlyCalendarIcs(timeHHMM: string): void {
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,
     'RRULE:FREQ=DAILY',
-    'SUMMARY:Night Sunnah Quran Verses (Before Sleep)',
-    'DESCRIPTION:Recite Ayatul Kursi (2:255), Last 2 verses of Al-Baqarah (2:285-286), Three Quls (3x), Al-Mulk & As-Sajdah. Open: https://quran-read-along-player.vercel.app/?view=night-sunnah',
-    'URL:https://quran-read-along-player.vercel.app/?view=night-sunnah',
+    'SUMMARY:Bedtime Duas & Night Sunnah Quran (Before Sleep)',
+    'DESCRIPTION:Recite your Before-Sleep Duas (Bismika Allahumma amootu wa ahyaa, Tasbih 33/33/34), Ayatul Kursi (2:255), Last 2 verses of Al-Baqarah (2:285-286), Three Quls (3x), Al-Mulk & As-Sajdah. Open: https://quran-read-along-player.vercel.app/?view=bedtime-duas',
+    'URL:https://quran-read-along-player.vercel.app/?view=bedtime-duas',
     'BEGIN:VALARM',
     'TRIGGER:-PT0M',
     'ACTION:DISPLAY',
