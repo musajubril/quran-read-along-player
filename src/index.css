@@ -4506,6 +4506,688 @@ code {
 @media (max-width: 720px) {
   .prayer-times-strip,
   .fard-prayer-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+}
+
+/* ==========================================================================
+   Native Mobile App UI (<= 768px — iOS / Android PWA App Experience)
+   ========================================================================== */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+input,
+select {
+  touch-action: manipulation;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Native Single-Row Mobile App Top Bar */
+  .app-header {
+    padding-top: env(safe-area-inset-top);
+    background: rgba(250, 246, 238, 0.94);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+  }
+
+  :root[data-theme='dark'] .app-header {
+    background: rgba(12, 20, 21, 0.92);
+  }
+
+  .app-header-inner {
+    padding: 8px 12px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .brand-button {
+    gap: 8px;
+    padding: 2px 0;
+    min-width: 0;
+  }
+
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .hasanat-today-word,
+  .replay-word-extra {
+    display: none;
+  }
+
+  .brand-subtitle,
+  .mode-switcher,
+  .header-shortcuts-btn,
+  .header-playlist-btn,
+  .offline-badge,
+  .folder-chip,
+  .app-footer {
+    display: none !important;
+  }
+
+  .header-actions {
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Show compact Hasanat badge in mobile app bar */
+  .header-hasanat-chip {
+    display: inline-flex !important;
+    padding: 4px 8px;
+    font-size: 0.72rem;
+    gap: 4px;
+  }
+
+  .header-actions .btn-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .header-signin-btn,
+  .account-chip,
+  .header-install-btn {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    height: 34px;
+  }
+
+  .account-chip-email {
+    max-width: 68px;
+  }
+
+  /* Fixed Native Mobile Bottom Tab Bar */
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 42;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    background: rgba(255, 253, 249, 0.94);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-top: 1px solid var(--border-light);
+    box-shadow: 0 -4px 20px rgba(22, 46, 47, 0.08);
+  }
+
+  :root[data-theme='dark'] .mobile-bottom-nav {
+    background: rgba(14, 24, 26, 0.94);
+    border-top-color: var(--border-light);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.38);
+  }
+
+  .mobile-nav-tab {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 3px 4px;
+    cursor: pointer;
+    transition: color 140ms ease, transform 100ms ease;
+  }
+
+  .mobile-nav-tab:active {
+    transform: scale(0.93);
+  }
+
+  .mobile-nav-icon-pill {
+    position: relative;
+    width: 54px;
+    height: 30px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  .mobile-nav-tab-active {
+    color: var(--teal-900);
+  }
+
+  .mobile-nav-tab-active .mobile-nav-icon-pill {
+    background: var(--teal-100);
+    color: var(--teal-800);
+  }
+
+  :root[data-theme='dark'] .mobile-nav-tab-active {
+    color: #eef4f2;
+  }
+
+  :root[data-theme='dark'] .mobile-nav-tab-active .mobile-nav-icon-pill {
+    background: rgba(70, 184, 133, 0.22);
+    color: #46b885;
+  }
+
+  .mobile-nav-dot {
+    position: absolute;
+    top: 4px;
+    right: 12px;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--gold-500);
+    box-shadow: 0 0 0 2px var(--bg-surface);
+  }
+
+  .mobile-nav-label {
+    font-size: 0.69rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+  }
+
+  /* Main App Container Spacing */
+  .app-main {
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom));
+  }
+
+  /* Edge-to-Edge Fullscreen Native Reader Mode (Hides global header & bottom tabs) */
+  .app-shell-reader .app-header {
+    display: none;
+  }
+
+  .app-shell-reader .app-main {
+    padding: 0;
+    max-width: 100%;
+  }
+
+  .app-shell-reader .quran-player-shell,
+  .app-shell-reader .player-shell {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    min-height: 100dvh;
+  }
+
+  /* Native Reader Sticky Top App Bar + Horizontal Swipeable Tool Pills */
+  .player-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 28;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    gap: 8px;
+    background: rgba(255, 253, 249, 0.96);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  :root[data-theme='dark'] .player-topbar {
+    background: rgba(16, 28, 30, 0.96);
+  }
+
+  .player-topbar-left {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .player-surah-title {
+    font-size: 1rem;
+  }
+
+  .player-surah-meaning {
+    display: none;
+  }
+
+  .player-topbar-right {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .player-topbar-right::-webkit-scrollbar {
+    display: none;
+  }
+
+  .player-topbar-right > * {
+    flex-shrink: 0;
+  }
+
+  .player-topbar-right .btn-icon[aria-label='Keyboard Shortcuts'] {
+    display: none;
+  }
+
+  /* Reader Stage & Mushaf Mobile Typography */
+  .mushaf-stage {
+    padding: 14px 12px 24px;
+  }
+
+  .mushaf-surah-banner {
+    padding: 18px 14px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+  }
+
+  .mushaf-surah-arabic {
+    font-size: 1.75rem;
+  }
+
+  .ayah-list {
+    gap: 10px;
+  }
+
+  .ayah-card {
+    padding: 15px 14px;
+    border-radius: 14px;
+  }
+
+  .ayah-arabic {
+    line-height: 2.05;
+  }
+
+  .mushaf-bottom-nav {
+    margin-top: 18px;
+    padding-bottom: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Native Mobile Mini-Player Bottom Dock */
+  .quran-controls-dock,
+  .player-controls-panel {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    gap: 8px;
+    background: rgba(255, 253, 249, 0.97);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  :root[data-theme='dark'] .quran-controls-dock,
+  :root[data-theme='dark'] .player-controls-panel {
+    background: rgba(14, 24, 26, 0.97);
+  }
+
+  .controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .controls-bar > .controls-group:first-child {
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .controls-bar .btn-rewind {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+  }
+
+  .controls-study {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    gap: 6px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .controls-study::-webkit-scrollbar {
+    display: none;
+  }
+
+  .controls-study > * {
+    flex-shrink: 0;
+  }
+
+  .controls-right {
+    display: none;
+  }
+
+  .btn-play-toggle {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Repeat After Me Strip Mobile Layout — clean wrap, zero horizontal clipping */
+  .talqin-bar {
+    position: relative;
+    top: auto;
+    padding: 9px 12px;
+    gap: 7px;
+  }
+
+  .talqin-settings-group {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .talqin-setting-item {
+    gap: 5px;
+  }
+
+  .talqin-setting-label {
+    font-size: 0.68rem;
+  }
+
+  .talqin-bar .seg-btn {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+
+  .reader-toast {
+    position: fixed;
+    top: auto;
+    bottom: calc(152px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 45;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+
+  /* Native Mobile Dashboard Cards */
+  .dashboard-stack,
+  .home-stack {
+    gap: 14px;
+  }
+
+  .dash-greeting-card {
+    padding: 16px;
+    border-radius: 18px;
+    gap: 12px;
+  }
+
+  .dash-greeting-title {
+    font-size: 1.32rem;
+  }
+
+  .dash-greeting-sub {
+    font-size: 0.85rem;
+  }
+
+  .dash-greeting-actions {
+    width: 100%;
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dash-greeting-actions .btn-primary {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .dash-greeting-actions .btn-secondary {
+    justify-content: center;
+    padding: 9px 10px;
+    font-size: 0.82rem;
+  }
+
+  /* Single-Row 5-Prayer Glanceable Mobile Strip */
+  .prayer-bar-card {
+    padding: 13px 12px;
+    border-radius: 18px;
+    gap: 10px;
+  }
+
+  .prayer-bar-controls {
+    width: 100%;
+  }
+
+  .prayer-bar-controls > button[data-slot='select-trigger'] {
+    flex: 1;
+    width: auto !important;
+    min-width: 0;
+  }
+
+  .prayer-slot {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 7px 3px;
+    gap: 2px;
+    border-radius: 10px;
+  }
+
+  .prayer-slot-name {
+    font-size: 0.7rem;
+  }
+
+  .prayer-slot-time {
+    font-size: 0.65rem;
+  }
+
+  /* Continue Reading Mobile Card */
+  .continue-hero {
+    padding: 18px 16px;
+    border-radius: 18px;
+    gap: 14px;
+  }
+
+  .continue-hero-actions {
+    width: 100%;
+  }
+
+  .continue-hero-actions .btn-continue {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Native 2x2 Hasanat Stat Grid (Health/Habit App Feel) */
+  .hasanat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 14px 13px;
+    border-radius: 15px;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-size: 0.7rem;
+  }
+
+  .stat-value {
+    font-size: 1.42rem;
+  }
+
+  .stat-sub {
+    font-size: 0.73rem;
+  }
+
+  /* Compact Mobile Streaks & 7-Column Calendar */
+  .streaks-layout {
+    gap: 12px;
+  }
+
+  .streak-cards-col {
+    gap: 10px;
+  }
+
+  .streak-card {
+    padding: 14px 15px;
+    border-radius: 16px;
+    gap: 10px;
+  }
+
+  .streak-big-num {
+    font-size: 1.7rem;
+  }
+
+  .consistency-card {
+    padding: 15px 14px;
+    border-radius: 16px;
+    gap: 12px;
+  }
+
+  .calendar-30-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 5px;
+  }
+
+  .cal-cell {
+    min-height: 44px;
+    padding: 5px 2px;
+    border-radius: 8px;
+  }
+
+  /* Compact Mobile Daily, Weekly & Night Sunnah Sections */
+  .daily-sunnah-section,
+  .weekly-sunnah-section,
+  .night-sunnah-section,
+  .reminder-card,
+  .reel-controls-card {
+    padding: 16px 14px;
+    border-radius: 18px;
+    gap: 14px;
+  }
+
+  .fard-tab-btn {
+    padding: 7px 3px;
+    border-radius: 10px;
+  }
+
+  .fard-tab-top {
+    font-size: 0.7rem;
+    gap: 3px;
+  }
+
+  .fard-tab-time {
+    font-size: 0.62rem;
+  }
+
+  .night-sunnah-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px;
+  }
+
+  .night-item-card {
+    padding: 13px 12px;
+    border-radius: 14px;
+  }
+
+  .night-item-top {
+    flex-wrap: wrap;
+  }
+
+  .night-read-btn {
+    margin-left: auto;
+  }
+
+  .ikhlas10-card {
+    padding: 14px 13px;
+    border-radius: 14px;
+    gap: 12px;
+  }
+
+  .ikhlas10-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ikhlas10-actions button {
+    justify-content: center;
+  }
+
+  /* Mobile Quran Surah Directory List */
+  .surah-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .surah-card {
+    padding: 12px 13px;
+    border-radius: 14px;
+  }
+
+  .library-toolbar {
+    gap: 8px;
+  }
+
+  /* Mobile Reel Studio: Preview First & Single Column */
+  .reel-studio-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .reel-presets-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 10px 12px;
+    scrollbar-width: none;
+  }
+
+  .reel-presets-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .reel-presets-bar > * {
+    flex-shrink: 0;
+  }
+
+  /* Native Mobile Bottom Sheets for Modals & Celebration Dialog */
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modal-card,
+  .celebration-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 24px 24px 0 0 !important;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom)) !important;
+    max-height: 90dvh;
+    overflow-y: auto;
+    animation: mobile-sheet-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .modal-card::before,
+  .celebration-card::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-medium);
+    margin: -6px auto 12px;
+    opacity: 0.7;
+  }
+
+  @keyframes mobile-sheet-up {
+    from {
+      opacity: 0.5;
+      transform: translateY(36px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }

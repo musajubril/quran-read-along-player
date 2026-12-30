@@ -827,7 +827,9 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
               onClick={replayCurrentAyah}
             >
               <RotateCcw size={14} />
-              <span>Replay Ayah</span>
+              <span>
+                Replay<span className="replay-word-extra"> Ayah</span>
+              </span>
             </button>
           </div>
 

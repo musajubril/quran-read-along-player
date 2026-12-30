@@ -7,6 +7,7 @@ import { FocusLockOverlay } from './components/FocusLockOverlay';
 import { FolderConnectCard } from './components/FolderConnectCard';
 import { Header } from './components/Header';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { NightSunnahCelebrationModal } from './components/NightSunnahCelebrationModal';
 import { NightSunnahReader } from './components/NightSunnahReader';
 import { PlaylistDrawer } from './components/PlaylistDrawer';
@@ -340,6 +341,7 @@ export const App: React.FC = () => {
     setActiveDailyRoutine(null);
     setPlaylistOpen(false);
     setBannerNotice(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   // =========================================================================
@@ -1090,8 +1092,19 @@ export const App: React.FC = () => {
     return library.tracks.filter((t) => set.has(t.fileName)).length;
   }, [completedFiles, library.tracks]);
 
+  const isInReaderView = Boolean(
+    (mode === 'dashboard' &&
+      (activeNightSunnahId || activeWeeklyItemId || activeDailyRoutine)) ||
+      (mode === 'quran' && activeSurahNumber !== null) ||
+      (mode === 'local' && activeTrack)
+  );
+
+  const hasActiveSunnahBadge =
+    (prayer.schedule.isNightWindow && !dashboardMetrics.nightSunnahCompletedToday) ||
+    (prayer.schedule.isJumuahWindow && !dashboardMetrics.weeklyJumuahCompletedThisWeek);
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isInReaderView ? 'app-shell-reader' : ''}`}>
       {activeFocusMinutes !== null ? (
         <FocusLockOverlay
           durationMinutes={activeFocusMinutes}
@@ -1399,6 +1412,14 @@ export const App: React.FC = () => {
                   : '100% Offline Local Video Mode · Auto-Save Active'}
           </span>
         </footer>
+      )}
+
+      {activeFocusMinutes === null && !isInReaderView && (
+        <MobileBottomNav
+          mode={mode}
+          onModeChange={handleModeChange}
+          hasActiveSunnahBadge={hasActiveSunnahBadge}
+        />
       )}
 
       {mode === 'local' ? (

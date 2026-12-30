@@ -130,7 +130,10 @@ export const Header: React.FC<HeaderProps> = ({
             title="Today's Hasanat (10 per Arabic letter recited)"
           >
             <Sparkles size={13} />
-            <span>{formatHasanatCompact(todayHasanat)} today</span>
+            <span>
+              {formatHasanatCompact(todayHasanat)}
+              <span className="hasanat-today-word"> today</span>
+            </span>
           </button>
 
           {mode === 'local' && (
@@ -163,7 +166,7 @@ export const Header: React.FC<HeaderProps> = ({
           {((mode === 'local' && trackCount > 0) || mode === 'quran') && (
             <button
               type="button"
-              className="btn-secondary btn-sm"
+              className="btn-secondary btn-sm header-playlist-btn"
               onClick={onTogglePlaylist}
             >
               <ListVideo size={15} />
@@ -183,7 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <button
             type="button"
-            className="btn-icon"
+            className="btn-icon header-shortcuts-btn"
             onClick={onToggleShortcuts}
             title="Keyboard Shortcuts (?)"
             aria-label="Keyboard Shortcuts"
@@ -205,7 +208,7 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <button
               type="button"
-              className="btn-primary btn-sm"
+              className="btn-primary btn-sm header-signin-btn"
               onClick={onOpenAuth}
               title="Sign in to sync Hasanat, streaks & bedtime reminders across devices"
             >
@@ -217,7 +220,7 @@ export const Header: React.FC<HeaderProps> = ({
           {canInstallPwa && (
             <button
               type="button"
-              className="btn-primary btn-sm"
+              className="btn-primary btn-sm header-install-btn"
               onClick={onInstallPwa}
               title="Install as an offline desktop or mobile app"
             >
