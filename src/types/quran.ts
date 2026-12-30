@@ -1,7 +1,7 @@
 import type { ArabicFontId } from '../data/arabicFonts';
 import type { PlaybackSpeed } from './index';
 
-export type AppMode = 'dashboard' | 'quran' | 'reels' | 'local';
+export type AppMode = 'dashboard' | 'quran' | 'reels';
 
 export interface SurahSummary {
   number: number;

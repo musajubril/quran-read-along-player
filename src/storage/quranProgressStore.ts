@@ -24,7 +24,7 @@ const VALID_ARABIC_FONTS = new Set([
 export function loadSavedAppMode(): AppMode | null {
   try {
     const raw = localStorage.getItem(APP_MODE_KEY);
-    if (raw === 'dashboard' || raw === 'quran' || raw === 'reels' || raw === 'local') {
+    if (raw === 'dashboard' || raw === 'quran' || raw === 'reels') {
       return raw;
     }
     return null;

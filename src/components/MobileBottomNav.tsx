@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Clapperboard, Film, LayoutDashboard } from 'lucide-react';
+import { BookOpen, Clapperboard, LayoutDashboard } from 'lucide-react';
 import type { AppMode } from '../types/quran';
 
 interface MobileBottomNavProps {
@@ -16,7 +16,6 @@ const TABS: Array<{
   { id: 'dashboard', label: 'Home', Icon: LayoutDashboard },
   { id: 'quran', label: 'Quran', Icon: BookOpen },
   { id: 'reels', label: 'Reels', Icon: Clapperboard },
-  { id: 'local', label: 'Videos', Icon: Film },
 ];
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({

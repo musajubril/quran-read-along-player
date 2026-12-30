@@ -2,7 +2,7 @@
   "name": "quran-read-along-player",
   "private": true,
   "version": "1.0.0",
-  "description": "Offline-first, distraction-free local Quran read-along video player with auto-resume, A-B verse looping, and PWA support.",
+  "description": "Distraction-free Quran read-along PWA with 47 searchable reciters, Tafsir & Seerah context, prayer-time Sunnah routines, Hasanat tracker, Repeat After Me mode, and 9:16 Quran Reel Studio.",
   "type": "module",
   "scripts": {
     "dev": "vite",
