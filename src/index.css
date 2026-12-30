@@ -5911,10 +5911,10 @@ select {
   flex-direction: column;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18), 0 4px 12px rgba(15, 23, 42, 0.08);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg), 0 4px 14px rgba(15, 23, 42, 0.12);
   animation: reciterPopIn 0.12s ease-out;
 }
 
@@ -5935,7 +5935,7 @@ select {
   z-index: 95;
   display: flex;
   align-items: flex-end;
-  background: rgba(10, 15, 20, 0.52);
+  background: rgba(10, 15, 20, 0.56);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
 }
@@ -5947,10 +5947,10 @@ select {
   flex-direction: column;
   overflow: hidden;
   border-radius: 20px 20px 0 0;
-  border-top: 1px solid var(--border);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.22);
+  border-top: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.28);
   padding-bottom: max(10px, env(safe-area-inset-bottom));
   animation: reciterSheetUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -5969,13 +5969,14 @@ select {
   flex-direction: column;
   align-items: center;
   padding: 8px 14px 4px;
+  background: var(--bg-surface);
 }
 
 .reciter-sheet-handle {
   width: 38px;
   height: 4px;
   border-radius: 999px;
-  background: var(--border);
+  background: var(--border-medium);
   margin-bottom: 10px;
 }
 
@@ -6000,8 +6001,8 @@ select {
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
+  border: 1px solid var(--border-light);
+  background: var(--bg-subtle);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
@@ -6014,7 +6015,8 @@ select {
   display: flex;
   align-items: center;
   padding: 10px 10px 8px;
-  border-bottom: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-light);
 }
 
 .reciter-search-icon {
@@ -6029,8 +6031,8 @@ select {
   height: 38px;
   padding: 0 34px 0 34px;
   border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
+  border: 1px solid var(--border-medium);
+  background: var(--bg-subtle);
   color: var(--text-primary);
   font-size: 0.86rem;
   outline: none;
@@ -6038,8 +6040,9 @@ select {
 }
 
 .reciter-search-input:focus {
-  border-color: var(--emerald-600);
-  box-shadow: 0 0 0 3px rgba(28, 78, 79, 0.16);
+  border-color: var(--teal-700);
+  background: var(--bg-surface);
+  box-shadow: 0 0 0 3px rgba(37, 100, 101, 0.18);
 }
 
 .reciter-search-input::placeholder {
@@ -6062,7 +6065,7 @@ select {
 }
 
 .reciter-search-clear:hover {
-  background: var(--accent);
+  background: var(--teal-100);
   color: var(--text-primary);
 }
 
@@ -6074,8 +6077,8 @@ select {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--text-muted);
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-light);
 }
 
 .reciter-kbd-hint {
@@ -6090,6 +6093,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  background: var(--bg-surface);
   overscroll-behavior: contain;
 }
 
@@ -6110,15 +6114,11 @@ select {
 }
 
 .reciter-option-active {
-  background: var(--accent);
+  background: var(--teal-100);
 }
 
 .reciter-option-selected {
-  background: rgba(28, 78, 79, 0.1);
-}
-
-:root[data-theme='dark'] .reciter-option-selected {
-  background: rgba(45, 165, 138, 0.16);
+  background: var(--emerald-100);
 }
 
 .reciter-option-main {
@@ -6157,12 +6157,7 @@ select {
   font-size: 0.67rem;
   font-weight: 700;
   background: var(--gold-100);
-  color: var(--gold-700, #8a5d14);
-}
-
-:root[data-theme='dark'] .reciter-style-pill {
-  background: #2c2313;
-  color: #f3cf7a;
+  color: var(--gold-600);
 }
 
 .reciter-option-check {
