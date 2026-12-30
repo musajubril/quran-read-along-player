@@ -10,6 +10,7 @@ import {
   Minus,
   Play,
   Plus,
+  Share2,
   Sparkles,
   Square,
   Upload,
@@ -70,6 +71,7 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 }) => {
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const exportedBoxRef = useRef<HTMLDivElement | null>(null);
   const previewAudioCtxRef = useRef<AudioContext | null>(null);
   const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -109,6 +111,25 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportedUrl, setExportedUrl] = useState<string | null>(null);
   const [exportedMeta, setExportedMeta] = useState<ExportedReelResult | null>(null);
+  const [exportedFileName, setExportedFileName] = useState<string>('quran-reel.mp4');
+  const [shareHint, setShareHint] = useState<string | null>(null);
+
+  const isIosDevice = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    const isAppleTouch =
+      /iPad|iPhone|iPod/.test(ua) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return isAppleTouch;
+  }, []);
+
+  const supportsFileShare = useMemo(() => {
+    return (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function'
+    );
+  }, []);
 
   const selectedSurahSummary = useMemo(
     () => surahs.find((s) => s.number === surahNumber) ?? null,
@@ -379,15 +400,27 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     setExportError(null);
     setIsLoadingPreviewAudio(true);
 
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    // Unlock AudioContext synchronously during the tap gesture so iOS Safari plays audio cleanly
+    const ctx = new AudioCtx({ sampleRate: 44100 });
+    void ctx.resume().catch(() => undefined);
+    previewAudioCtxRef.current = ctx;
+
     try {
-      const prepared = await prepareReelAudio(selectedAyahs, reciterId);
+      const prepared = await prepareReelAudio(selectedAyahs, reciterId, undefined, ctx);
+      if (previewAudioCtxRef.current !== ctx) return;
       setPreviewSegments(prepared.segments);
       setPreviewDurationSec(prepared.totalDurationSec);
 
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx({ sampleRate: prepared.combinedBuffer.sampleRate });
+      if (ctx.state === 'suspended') {
+        await Promise.race([
+          ctx.resume().catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 400)),
+        ]);
+      }
+
       const source = ctx.createBufferSource();
       source.buffer = prepared.combinedBuffer;
       source.connect(ctx.destination);
@@ -395,12 +428,12 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
         setIsPlayingPreview(false);
       };
 
-      previewAudioCtxRef.current = ctx;
       previewSourceRef.current = source;
       previewStartWallRef.current = performance.now();
       source.start();
       setIsPlayingPreview(true);
     } catch (err) {
+      stopAudioPreview();
       setExportError(
         err instanceof Error ? err.message : 'Unable to preview audio for this selection.'
       );
@@ -434,19 +467,31 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 
       if (exportedUrl) URL.revokeObjectURL(exportedUrl);
       const url = URL.createObjectURL(result.blob);
-      setExportedUrl(url);
-      setExportedMeta(result);
-      setPreviewDurationSec(result.durationSec);
-
-      // Automatically trigger download
       const safeName = surahEnglishName.replace(/[^a-z0-9-]+/gi, '-').toLowerCase();
       const fileName = `quran-${safeName}-${clampedStart}-${clampedEnd}.${result.extension}`;
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+
+      setExportedUrl(url);
+      setExportedMeta(result);
+      setExportedFileName(fileName);
+      setPreviewDurationSec(result.durationSec);
+      setShareHint(null);
+
+      // Scroll the ready video & Save/Share actions clearly into view (especially on mobile)
+      window.setTimeout(() => {
+        exportedBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+
+      // On desktop & Android, auto-trigger file download immediately.
+      // On iPhone/iPad, programmatic async a.click() is often dropped or buried in Files -> Downloads;
+      // guide the user to tap the fresh-gesture "Save to Photos / Share" button instead.
+      if (!isIosDevice) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
     } catch (err) {
       if (!(err instanceof Error && err.message === 'Export cancelled.')) {
         setExportError(
@@ -457,6 +502,49 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
       setIsExporting(false);
       abortControllerRef.current = null;
     }
+  };
+
+  const handleShareOrSaveToPhotos = async () => {
+    if (!exportedMeta || !exportedUrl) return;
+    setShareHint(null);
+
+    // Strip codec parameters from MIME (iOS canShare rejects "video/mp4;codecs=...")
+    const cleanMime = exportedMeta.extension === 'mp4' ? 'video/mp4' : 'video/webm';
+    const file = new File([exportedMeta.blob], exportedFileName, { type: cleanMime });
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] })
+    ) {
+      try {
+        // Share ONLY the file (without text/url) so iOS Share Sheet keeps "Save Video" visible
+        await navigator.share({
+          files: [file],
+        });
+        setShareHint('Shared! If you tapped “Save Video”, check your Photos app.');
+        return;
+      } catch (err) {
+        // User simply dismissed the share sheet — no error needed
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    // Fallback: fresh-gesture direct download
+    const a = document.createElement('a');
+    a.href = exportedUrl;
+    a.download = exportedFileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setShareHint(
+      isIosDevice
+        ? 'Saved to your iPhone Files app → Downloads folder.'
+        : `Downloaded ${exportedFileName}.`
+    );
   };
 
   const durationTone =
@@ -914,22 +1002,67 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 
             {/* Exported Video Result Box */}
             {exportedUrl && exportedMeta && !isExporting && (
-              <div className="reel-exported-box">
+              <div ref={exportedBoxRef} className="reel-exported-box">
                 <div className="reel-exported-top">
                   <span className="completed-pill">
                     <CheckCircle2 size={13} /> Clip Ready (
                     {(exportedMeta.blob.size / (1024 * 1024)).toFixed(1)} MB ·{' '}
                     {formatTime(exportedMeta.durationSec)} · .{exportedMeta.extension.toUpperCase()})
                   </span>
+                </div>
+
+                <div className="reel-save-actions">
+                  {(isIosDevice || supportsFileShare) && (
+                    <button
+                      type="button"
+                      className="btn-continue btn-sm"
+                      onClick={() => void handleShareOrSaveToPhotos()}
+                    >
+                      <Share2 size={15} />
+                      <span>
+                        {isIosDevice
+                          ? 'Save to Photos / Share'
+                          : 'Share Video'}
+                      </span>
+                    </button>
+                  )}
+
                   <a
                     href={exportedUrl}
-                    download={`quran-${surahEnglishName.toLowerCase()}-${clampedStart}-${clampedEnd}.${exportedMeta.extension}`}
-                    className="btn-primary btn-sm"
+                    download={exportedFileName}
+                    className="btn-secondary btn-sm"
+                    onClick={() => {
+                      if (isIosDevice) {
+                        setShareHint(
+                          'Downloaded to your iPhone Files app → Downloads folder.'
+                        );
+                      }
+                    }}
                   >
                     <Download size={14} />
-                    <span>Download Again</span>
+                    <span>
+                      {isIosDevice
+                        ? `Save to Files (.${exportedMeta.extension})`
+                        : 'Download Again'}
+                    </span>
                   </a>
                 </div>
+
+                {isIosDevice && (
+                  <p className="reel-ios-hint">
+                    <strong>iPhone tip:</strong> Tap <strong>Save to Photos / Share</strong> →{' '}
+                    <strong>Save Video</strong> to put it directly in your Photos app (or share
+                    straight to WhatsApp). <em>Save to Files</em> stores it in the{' '}
+                    <strong>Files app → Downloads</strong>.
+                  </p>
+                )}
+
+                {shareHint && (
+                  <p className="reel-share-status" role="status">
+                    {shareHint}
+                  </p>
+                )}
+
                 <video
                   src={exportedUrl}
                   controls

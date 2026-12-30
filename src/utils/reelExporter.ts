@@ -38,14 +38,16 @@ const TARGET_SAMPLE_RATE = 44100;
 export async function prepareReelAudio(
   ayahs: QuranAyah[],
   reciterId: string,
-  onProgress?: (loaded: number, total: number) => void
+  onProgress?: (loaded: number, total: number) => void,
+  existingAudioCtx?: AudioContext
 ): Promise<PreparedReelAudio> {
   if (ayahs.length === 0) {
     throw new Error('Select at least one Ayah to prepare audio.');
   }
 
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const audioCtx = new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+  const audioCtx = existingAudioCtx ?? new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+  const ownsCtx = !existingAudioCtx;
 
   try {
     const decodedBuffers: AudioBuffer[] = [];
@@ -109,7 +111,9 @@ export async function prepareReelAudio(
       combinedBuffer: combined,
     };
   } finally {
-    await audioCtx.close();
+    if (ownsCtx) {
+      await audioCtx.close();
+    }
   }
 }
 
@@ -316,7 +320,8 @@ async function exportWithMediaRecorder(
   prepared: PreparedReelAudio,
   options: ReelRenderOptions,
   onProgress?: (progress: ExportProgress) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  existingAudioCtx?: AudioContext
 ): Promise<ExportedReelResult> {
   const { width, height } = getReelDimensions(options.aspectRatio);
   const canvas = document.createElement('canvas');
@@ -325,8 +330,27 @@ async function exportWithMediaRecorder(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to initialize canvas.');
 
+  // Paint initial frame before captureStream so iOS Safari captures a valid frame immediately
+  renderReelFrame(
+    ctx,
+    width,
+    height,
+    prepared.segments,
+    prepared.totalDurationSec,
+    0,
+    options
+  );
+
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const audioCtx = new AudioCtx({ sampleRate: prepared.combinedBuffer.sampleRate });
+  const audioCtx =
+    existingAudioCtx ?? new AudioCtx({ sampleRate: prepared.combinedBuffer.sampleRate });
+  const ownsCtx = !existingAudioCtx;
+  if (audioCtx.state === 'suspended') {
+    await Promise.race([
+      audioCtx.resume().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 400)),
+    ]);
+  }
   const dest = audioCtx.createMediaStreamDestination();
   const source = audioCtx.createBufferSource();
   source.buffer = prepared.combinedBuffer;
@@ -375,7 +399,9 @@ async function exportWithMediaRecorder(
       if (recorder.state !== 'inactive') {
         recorder.stop();
       }
-      await audioCtx.close();
+      if (ownsCtx) {
+        await audioCtx.close();
+      }
       if (cancelled) {
         reject(new Error('Export cancelled.'));
         return;
@@ -439,34 +465,61 @@ export async function exportQuranReel(
   onProgress?: (progress: ExportProgress) => void,
   signal?: AbortSignal
 ): Promise<ExportedReelResult> {
-  onProgress?.({
-    stage: 'fetching',
-    percent: 2,
-    message: `Loading audio for ${ayahs.length} ${ayahs.length === 1 ? 'ayah' : 'ayahs'}...`,
-  });
+  // Create and unlock AudioContext synchronously inside the user's tap gesture
+  // so iOS Safari allows MediaRecorder fallback audio after async MP3 fetches.
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const sharedAudioCtx = new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+  void sharedAudioCtx.resume().catch(() => undefined);
 
-  const prepared = await prepareReelAudio(ayahs, reciterId, (loaded, total) => {
+  try {
     onProgress?.({
       stage: 'fetching',
-      percent: Math.round((loaded / total) * 10),
-      message: `Fetching reciter audio (${loaded}/${total})...`,
+      percent: 2,
+      message: `Loading audio for ${ayahs.length} ${ayahs.length === 1 ? 'ayah' : 'ayahs'}...`,
     });
-  });
 
-  if (signal?.aborted) throw new Error('Export cancelled.');
+    const prepared = await prepareReelAudio(
+      ayahs,
+      reciterId,
+      (loaded, total) => {
+        onProgress?.({
+          stage: 'fetching',
+          percent: Math.round((loaded / total) * 10),
+          message: `Fetching reciter audio (${loaded}/${total})...`,
+        });
+      },
+      sharedAudioCtx
+    );
 
-  const { width, height } = getReelDimensions(options.aspectRatio);
-  const supportsWebCodecs = await canUseWebCodecsMp4(width, height);
+    if (signal?.aborted) throw new Error('Export cancelled.');
 
-  if (supportsWebCodecs) {
-    try {
-      return await exportWithWebCodecsMp4(prepared, options, onProgress, signal);
-    } catch (err) {
-      if (signal?.aborted) throw err;
-      // Graceful fallback to MediaRecorder if hardware WebCodecs fails
-      return await exportWithMediaRecorder(prepared, options, onProgress, signal);
+    const { width, height } = getReelDimensions(options.aspectRatio);
+    const supportsWebCodecs = await canUseWebCodecsMp4(width, height);
+
+    if (supportsWebCodecs) {
+      try {
+        return await exportWithWebCodecsMp4(prepared, options, onProgress, signal);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        // Graceful fallback to MediaRecorder if hardware WebCodecs fails
+        return await exportWithMediaRecorder(
+          prepared,
+          options,
+          onProgress,
+          signal,
+          sharedAudioCtx
+        );
+      }
     }
-  }
 
-  return await exportWithMediaRecorder(prepared, options, onProgress, signal);
+    return await exportWithMediaRecorder(
+      prepared,
+      options,
+      onProgress,
+      signal,
+      sharedAudioCtx
+    );
+  } finally {
+    await sharedAudioCtx.close().catch(() => undefined);
+  }
 }
