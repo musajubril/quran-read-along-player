@@ -56,7 +56,7 @@ export async function prepareReelAudio(
       onProgress?.(i + 1, ayahs.length);
       const ayah = ayahs[i];
       const everyAyahMatch = ayah.audioUrl.match(
-        /^https:\/\/everyayah\.com\/data\/[^/]+\/(\d{6})\.mp3$/
+        /^https:\/\/everyayah\.com\/data\/.+\/(\d{6})\.mp3$/
       );
       const codeParam = everyAyahMatch ? `&code=${everyAyahMatch[1]}` : '';
       const proxyUrl = `/api/audio-proxy?reciter=${encodeURIComponent(

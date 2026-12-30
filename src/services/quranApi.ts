@@ -5,7 +5,8 @@ const SURAH_LIST_CACHE_KEY = 'quran_api_surah_list_v1';
 const SURAH_TEXT_CACHE_PREFIX = 'quran_api_surah_text_v2_';
 
 /**
- * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud & Islamic Network CDN.
+ * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud (Islamic Network CDN)
+ * and EveryAyah (47 total verified full-Quran reciters & recitation styles).
  */
 export const FEATURED_RECITERS: QuranReciter[] = [
   {
@@ -19,6 +20,13 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     englishName: 'Mahmoud Khalil Al-Husary',
     arabicName: 'محمود خليل الحصري',
     style: 'Murattal (Clear for Study)',
+  },
+  {
+    identifier: 'ar.husarymuallim',
+    englishName: 'Al-Husary (Muallim)',
+    arabicName: 'محمود خليل الحصري (المعلم)',
+    style: 'Teaching (Muallim)',
+    everyAyahSubfolder: 'Husary_Muallim_128kbps',
   },
   {
     identifier: 'ar.husarymujawwad',
@@ -39,10 +47,52 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     style: 'Murattal',
   },
   {
+    identifier: 'ar.yasseraldosari',
+    englishName: 'Yasser Al-Dosari',
+    arabicName: 'ياسر الدوسري',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Yasser_Ad-Dussary_128kbps',
+  },
+  {
+    identifier: 'ar.minshawi',
+    englishName: 'Muhammad Siddiq Al-Minshawi',
+    arabicName: 'محمد صديق المنشاوي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Minshawy_Murattal_128kbps',
+  },
+  {
+    identifier: 'ar.minshawimujawwad',
+    englishName: 'Al-Minshawi (Mujawwad)',
+    arabicName: 'محمد صديق المنشاوي (المجود)',
+    style: 'Mujawwad',
+    everyAyahSubfolder: 'Minshawy_Mujawwad_192kbps',
+  },
+  {
     identifier: 'ar.abdulsamad',
     englishName: 'Abdul Basit Abdus Samad',
     arabicName: 'عبدالباسط عبدالصمد',
     style: 'Murattal',
+  },
+  {
+    identifier: 'ar.abdulbasitmujawwad',
+    englishName: 'Abdul Basit (Mujawwad)',
+    arabicName: 'عبدالباسط عبدالصمد (المجود)',
+    style: 'Mujawwad',
+    everyAyahSubfolder: 'Abdul_Basit_Mujawwad_128kbps',
+  },
+  {
+    identifier: 'ar.saadalghamdi',
+    englishName: 'Saad Al-Ghamdi',
+    arabicName: 'سعد الغامدي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Ghamadi_40kbps',
+  },
+  {
+    identifier: 'ar.nasseralqatami',
+    englishName: 'Nasser Al-Qatami',
+    arabicName: 'ناصر القطامي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Nasser_Alqatami_128kbps',
   },
   {
     identifier: 'ar.shaatree',
@@ -70,6 +120,48 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     everyAyahSubfolder: 'Salaah_AbdulRahman_Bukhatir_128kbps',
   },
   {
+    identifier: 'ar.alijaber',
+    englishName: 'Ali Jaber',
+    arabicName: 'علي جابر',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Ali_Jaber_64kbps',
+  },
+  {
+    identifier: 'ar.faresabbad',
+    englishName: 'Fares Abbad',
+    arabicName: 'فارس عباد',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Fares_Abbad_64kbps',
+  },
+  {
+    identifier: 'ar.salahalbudair',
+    englishName: 'Salah Al-Budair',
+    arabicName: 'صلاح البدير',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Salah_Al_Budair_128kbps',
+  },
+  {
+    identifier: 'ar.abdullahaljuhany',
+    englishName: 'Abdullah Awad Al-Juhany',
+    arabicName: 'عبدالله عواد الجهني',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
+  },
+  {
+    identifier: 'ar.abdulmuhsinalqasim',
+    englishName: 'Abdul Muhsin Al-Qasim',
+    arabicName: 'عبدالمحسن القاسم',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Muhsin_Al_Qasim_192kbps',
+  },
+  {
+    identifier: 'ar.khalidalqahtani',
+    englishName: 'Khalid Abdullah Al-Qahtani',
+    arabicName: 'خالد عبدالله القحطاني',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Khaalid_Abdullaah_al-Qahtaanee_192kbps',
+  },
+  {
     identifier: 'ar.muhammadayyoub',
     englishName: 'Muhammad Ayyoub',
     arabicName: 'محمد أيوب',
@@ -86,6 +178,13 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     englishName: 'Abdullah Basfar',
     arabicName: 'عبد الله بصفر',
     style: 'Murattal',
+  },
+  {
+    identifier: 'ar.abdullahmatroud',
+    englishName: 'Abdullah Matroud',
+    arabicName: 'عبدالله مطرود',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Abdullah_Matroud_128kbps',
   },
   {
     identifier: 'ar.ahmedajamy',
@@ -110,6 +209,118 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     englishName: 'Ayman Sowaid',
     arabicName: 'أيمن سويد',
     style: 'Tajweed Study',
+  },
+  {
+    identifier: 'ar.tablawi',
+    englishName: 'Mohammad Al-Tablawi',
+    arabicName: 'محمد محمود الطبلاوي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Mohammad_al_Tablaway_128kbps',
+  },
+  {
+    identifier: 'ar.mahmoudalialbanna',
+    englishName: 'Mahmoud Ali Al-Banna',
+    arabicName: 'محمود علي البنا',
+    style: 'Murattal',
+    everyAyahSubfolder: 'mahmoud_ali_al_banna_32kbps',
+  },
+  {
+    identifier: 'ar.mustafaismail',
+    englishName: 'Mustafa Ismail',
+    arabicName: 'مصطفى إسماعيل',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Mustafa_Ismail_48kbps',
+  },
+  {
+    identifier: 'ar.ahmedneana',
+    englishName: 'Ahmed Neana',
+    arabicName: 'أحمد نعينع',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Ahmed_Neana_128kbps',
+  },
+  {
+    identifier: 'ar.khalifaaltunaiji',
+    englishName: 'Khalifa Al-Tunaiji',
+    arabicName: 'خليفة الطنيجي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'khalefa_al_tunaiji_64kbps',
+  },
+  {
+    identifier: 'ar.alihajjajsouissi',
+    englishName: 'Ali Hajjaj Al-Souissi',
+    arabicName: 'علي حجاج السويسي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Ali_Hajjaj_AlSuesy_128kbps',
+  },
+  {
+    identifier: 'ar.sahlyassin',
+    englishName: 'Sahl Yassin',
+    arabicName: 'سهل ياسين',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Sahl_Yassin_128kbps',
+  },
+  {
+    identifier: 'ar.muhammadabdulkareem',
+    englishName: 'Muhammad AbdulKareem',
+    arabicName: 'محمد عبدالكريم',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Muhammad_AbdulKareem_128kbps',
+  },
+  {
+    identifier: 'ar.akramalalaqimy',
+    englishName: 'Akram Al-Alaqimy',
+    arabicName: 'أكرم العلاقمي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Akram_AlAlaqimy_128kbps',
+  },
+  {
+    identifier: 'ar.azizalili',
+    englishName: 'Aziz Alili',
+    arabicName: 'عزيز عليلي',
+    style: 'Murattal',
+    everyAyahSubfolder: 'aziz_alili_128kbps',
+  },
+  {
+    identifier: 'ar.yasersalamah',
+    englishName: 'Yaser Salamah',
+    arabicName: 'ياسر سلامة',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Yaser_Salamah_128kbps',
+  },
+  {
+    identifier: 'ar.karimmansoori',
+    englishName: 'Karim Mansoori',
+    arabicName: 'كريم منصوري',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Karim_Mansoori_40kbps',
+  },
+  {
+    identifier: 'ar.parhizgar',
+    englishName: 'Shahriyar Parhizgar',
+    arabicName: 'شهريار برهيزكار',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Parhizgar_48kbps',
+  },
+  {
+    identifier: 'ar.warshabdulbasit',
+    englishName: 'Abdul Basit (Warsh)',
+    arabicName: 'عبدالباسط عبدالصمد (ورش)',
+    style: 'Warsh',
+    everyAyahSubfolder: 'warsh/warsh_Abdul_Basit_128kbps',
+  },
+  {
+    identifier: 'ar.warshibrahimaldosary',
+    englishName: 'Ibrahim Al-Dosary (Warsh)',
+    arabicName: 'إبراهيم الدوسري (ورش)',
+    style: 'Warsh',
+    everyAyahSubfolder: 'warsh/warsh_ibrahim_aldosary_128kbps',
+  },
+  {
+    identifier: 'ar.warshyassinaljazaery',
+    englishName: 'Yassin Al-Jazaery (Warsh)',
+    arabicName: 'ياسين الجزائري (ورش)',
+    style: 'Warsh',
+    everyAyahSubfolder: 'warsh/warsh_yassin_al_jazaery_64kbps',
   },
 ];
 

@@ -4,7 +4,37 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 const EVERYAYAH_RECITERS: Record<string, string> = {
+  'ar.husarymuallim': 'Husary_Muallim_128kbps',
+  'ar.yasseraldosari': 'Yasser_Ad-Dussary_128kbps',
+  'ar.minshawi': 'Minshawy_Murattal_128kbps',
+  'ar.minshawimujawwad': 'Minshawy_Mujawwad_192kbps',
+  'ar.abdulbasitmujawwad': 'Abdul_Basit_Mujawwad_128kbps',
+  'ar.saadalghamdi': 'Ghamadi_40kbps',
+  'ar.nasseralqatami': 'Nasser_Alqatami_128kbps',
   'ar.salahbukhatir': 'Salaah_AbdulRahman_Bukhatir_128kbps',
+  'ar.alijaber': 'Ali_Jaber_64kbps',
+  'ar.faresabbad': 'Fares_Abbad_64kbps',
+  'ar.salahalbudair': 'Salah_Al_Budair_128kbps',
+  'ar.abdullahaljuhany': 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
+  'ar.abdulmuhsinalqasim': 'Muhsin_Al_Qasim_192kbps',
+  'ar.khalidalqahtani': 'Khaalid_Abdullaah_al-Qahtaanee_192kbps',
+  'ar.abdullahmatroud': 'Abdullah_Matroud_128kbps',
+  'ar.tablawi': 'Mohammad_al_Tablaway_128kbps',
+  'ar.mahmoudalialbanna': 'mahmoud_ali_al_banna_32kbps',
+  'ar.mustafaismail': 'Mustafa_Ismail_48kbps',
+  'ar.ahmedneana': 'Ahmed_Neana_128kbps',
+  'ar.khalifaaltunaiji': 'khalefa_al_tunaiji_64kbps',
+  'ar.alihajjajsouissi': 'Ali_Hajjaj_AlSuesy_128kbps',
+  'ar.sahlyassin': 'Sahl_Yassin_128kbps',
+  'ar.muhammadabdulkareem': 'Muhammad_AbdulKareem_128kbps',
+  'ar.akramalalaqimy': 'Akram_AlAlaqimy_128kbps',
+  'ar.azizalili': 'aziz_alili_128kbps',
+  'ar.yasersalamah': 'Yaser_Salamah_128kbps',
+  'ar.karimmansoori': 'Karim_Mansoori_40kbps',
+  'ar.parhizgar': 'Parhizgar_48kbps',
+  'ar.warshabdulbasit': 'warsh/warsh_Abdul_Basit_128kbps',
+  'ar.warshibrahimaldosary': 'warsh/warsh_ibrahim_aldosary_128kbps',
+  'ar.warshyassinaljazaery': 'warsh/warsh_yassin_al_jazaery_64kbps',
 };
 
 /**
