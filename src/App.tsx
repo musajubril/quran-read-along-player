@@ -16,6 +16,7 @@ import { QuranSurahBrowser } from './components/QuranSurahBrowser';
 import { QuranSurahDrawer } from './components/QuranSurahDrawer';
 import { ReadAlongPlayer } from './components/ReadAlongPlayer';
 import { ReelStudio } from './components/ReelStudio';
+import { SunnahRoutineReader } from './components/SunnahRoutineReader';
 import { SurahLibraryGrid } from './components/SurahLibraryGrid';
 import {
   DEFAULT_ARABIC_FONT_ID,
@@ -23,7 +24,14 @@ import {
   type ArabicFontId,
 } from './data/arabicFonts';
 import { type NightSunnahId } from './data/nightSunnah';
+import {
+  getRequiredWeeklyIds,
+  WEEKLY_JUMUAH_ITEMS,
+  type SunnahRoutineSpec,
+  type WeeklyJumuahId,
+} from './data/sunnahRoutines';
 import { useMediaLibrary } from './hooks/useMediaLibrary';
+import { usePrayerTimes } from './hooks/usePrayerTimes';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useTheme } from './hooks/useTheme';
 import { supabase } from './lib/supabase';
@@ -44,8 +52,10 @@ import {
   creditReadingActivity,
   getRequiredNightIds,
   loadDashboardState,
+  recordDailyRoutineProgress,
   saveDashboardState,
   toggleNightSunnahItem,
+  toggleWeeklyJumuahItem,
   updateDashboardProfile,
   type DashboardProfile,
   type DashboardState,
@@ -85,6 +95,7 @@ export const App: React.FC = () => {
   const library = useMediaLibrary();
   const pwa = usePwaInstall();
   const { theme, toggleTheme } = useTheme();
+  const prayer = usePrayerTimes();
 
   // --- Supabase Auth & Cloud Sync State ---
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -102,16 +113,33 @@ export const App: React.FC = () => {
     loadNightReminderPrefs()
   );
   const [activeNightSunnahId, setActiveNightSunnahId] = useState<NightSunnahId | null>(null);
+  const [activeWeeklyItemId, setActiveWeeklyItemId] = useState<WeeklyJumuahId | null>(null);
+  const [activeDailyRoutine, setActiveDailyRoutine] = useState<SunnahRoutineSpec | null>(null);
   const [activeFocusMinutes, setActiveFocusMinutes] = useState<number | null>(null);
-  const [dashboardNightCelebration, setDashboardNightCelebration] = useState(false);
+  const [dashboardCelebration, setDashboardCelebration] = useState<{
+    title: string;
+    subtitle: string;
+    duaQuote: string;
+    duaMeaning: string;
+    streakCount: number;
+    streakLabel: string;
+    streakUnitSingular: string;
+    streakUnitPlural: string;
+    completedCount: number;
+    totalRequired: number;
+  } | null>(null);
 
   const dashboardMetrics = useMemo(
-    () => computeDashboardMetrics(dashboardState),
-    [dashboardState]
+    () => computeDashboardMetrics(dashboardState, prayer.schedule.now, prayer.schedule.jumuahWeekKey),
+    [dashboardState, prayer.schedule.now, prayer.schedule.jumuahWeekKey]
   );
   const requiredNightIds = useMemo(
     () => getRequiredNightIds(dashboardState.profile.nightGoalPreset),
     [dashboardState.profile.nightGoalPreset]
+  );
+  const requiredWeeklyIds = useMemo(
+    () => getRequiredWeeklyIds(dashboardState.profile.weeklyGoalPreset),
+    [dashboardState.profile.weeklyGoalPreset]
   );
 
   // --- Built-In Quran Mode State ---
@@ -308,6 +336,8 @@ export const App: React.FC = () => {
     setMode(nextMode);
     saveAppMode(nextMode);
     setActiveNightSunnahId(null);
+    setActiveWeeklyItemId(null);
+    setActiveDailyRoutine(null);
     setPlaylistOpen(false);
     setBannerNotice(null);
   }, []);
@@ -357,13 +387,166 @@ export const App: React.FC = () => {
 
       setDashboardState(next);
       if (!wasMet && todayLog?.nightSunnahGoalMet) {
-        setDashboardNightCelebration(true);
+        const nextMetrics = computeDashboardMetrics(
+          next,
+          prayer.schedule.now,
+          prayer.schedule.jumuahWeekKey
+        );
+        const req = getRequiredNightIds(next.profile.nightGoalPreset);
+        setDashboardCelebration({
+          title: 'MashaAllah! Night Sunnah Complete',
+          subtitle:
+            'May Allah accept your recitation, grant you peaceful rest, and protect you through the night.',
+          duaQuote: '“Bismika Allahumma amootu wa ahyaa”',
+          duaMeaning: 'In Your name, O Allah, I die and I live.',
+          streakCount: Math.max(1, nextMetrics.nightStreakCurrent),
+          streakLabel: 'Night Streak',
+          streakUnitSingular: 'night',
+          streakUnitPlural: 'nights',
+          completedCount: req.length,
+          totalRequired: req.length,
+        });
       }
       if (authUser && todayLog) {
         void pushDayLogToCloud(authUser.id, todayLog);
       }
     },
-    [authUser]
+    [authUser, prayer.schedule.now, prayer.schedule.jumuahWeekKey]
+  );
+
+  const handleToggleWeeklyItem = useCallback(
+    (itemId: WeeklyJumuahId) => {
+      const weekKey = prayer.schedule.jumuahWeekKey;
+      const prevState = dashboardStateRef.current;
+      const wasMet = Boolean(prevState.weeklyLogsByWeekKey?.[weekKey]?.goalMet);
+      const next = toggleWeeklyJumuahItem(prevState, itemId, weekKey, {
+        creditEstimatedHasanat: true,
+      });
+      const updatedWeek = next.weeklyLogsByWeekKey[weekKey];
+      const todayLog = next.logsByDate[getLocalDateKey()];
+
+      setDashboardState(next);
+      if (!wasMet && updatedWeek?.goalMet) {
+        const nextMetrics = computeDashboardMetrics(next, prayer.schedule.now, weekKey);
+        const req = getRequiredWeeklyIds(next.profile.weeklyGoalPreset);
+        setDashboardCelebration({
+          title: 'MashaAllah! Jumu’ah Sunnah Complete',
+          subtitle:
+            'May Allah illuminate your week with light between this Friday and the next, and accept your recitation.',
+          duaQuote: '“A light shining between the two Fridays”',
+          duaMeaning: 'Virtue of Surah Al-Kahf on Jumu’ah (Al-Hakim / Al-Bayhaqi, Sahih).',
+          streakCount: Math.max(1, nextMetrics.weeklyStreakCurrent),
+          streakLabel: 'Jumu’ah Streak',
+          streakUnitSingular: 'week',
+          streakUnitPlural: 'weeks',
+          completedCount: req.length,
+          totalRequired: req.length,
+        });
+      }
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
+    },
+    [authUser, prayer.schedule.jumuahWeekKey, prayer.schedule.now]
+  );
+
+  const handleWeeklyItemAudioComplete = useCallback(
+    (itemId: WeeklyJumuahId) => {
+      const weekKey = prayer.schedule.jumuahWeekKey;
+      setDashboardState((prev) =>
+        toggleWeeklyJumuahItem(prev, itemId, weekKey, { forceComplete: true })
+      );
+    },
+    [prayer.schedule.jumuahWeekKey]
+  );
+
+  const handleToggleDailyRoutine = useCallback(
+    (routineId: string) => {
+      const todayKey = getLocalDateKey();
+      const prevState = dashboardStateRef.current;
+      const wasDone = Boolean(
+        prevState.logsByDate[todayKey]?.dailyRoutineCompletedIds?.includes(routineId)
+      );
+      const next = recordDailyRoutineProgress(prevState, routineId, {
+        creditEstimatedHasanat: true,
+      });
+      const todayLog = next.logsByDate[todayKey];
+      setDashboardState(next);
+
+      if (
+        !wasDone &&
+        routineId === 'daily-ikhlas-10' &&
+        todayLog?.dailyRoutineCompletedIds?.includes('daily-ikhlas-10')
+      ) {
+        const nextMetrics = computeDashboardMetrics(
+          next,
+          prayer.schedule.now,
+          prayer.schedule.jumuahWeekKey
+        );
+        setDashboardCelebration({
+          title: 'MashaAllah! Surah Al-Ikhlas × 10 Complete',
+          subtitle:
+            'Reciting Surah Al-Ikhlas ten times carries the promised reward of a house built in Paradise.',
+          duaQuote: '“Qul Huwa Allahu Ahad”',
+          duaMeaning: 'Equal in reward to one-third of the Quran (Sahih al-Jami 6472).',
+          streakCount: Math.max(1, nextMetrics.currentStreak),
+          streakLabel: 'Daily Streak',
+          streakUnitSingular: 'day',
+          streakUnitPlural: 'days',
+          completedCount: 10,
+          totalRequired: 10,
+        });
+      }
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
+    },
+    [authUser, prayer.schedule.now, prayer.schedule.jumuahWeekKey]
+  );
+
+  const handleIncrementDailyRoutine = useCallback(
+    (routineId: string, creditEstimated = true) => {
+      const todayKey = getLocalDateKey();
+      const prevState = dashboardStateRef.current;
+      const wasDone = Boolean(
+        prevState.logsByDate[todayKey]?.dailyRoutineCompletedIds?.includes(routineId)
+      );
+      const next = recordDailyRoutineProgress(prevState, routineId, {
+        incrementRepeat: true,
+        creditEstimatedHasanat: creditEstimated,
+      });
+      const todayLog = next.logsByDate[todayKey];
+      setDashboardState(next);
+
+      if (
+        !wasDone &&
+        routineId === 'daily-ikhlas-10' &&
+        todayLog?.dailyRoutineCompletedIds?.includes('daily-ikhlas-10')
+      ) {
+        const nextMetrics = computeDashboardMetrics(
+          next,
+          prayer.schedule.now,
+          prayer.schedule.jumuahWeekKey
+        );
+        setDashboardCelebration({
+          title: 'MashaAllah! Surah Al-Ikhlas × 10 Complete',
+          subtitle:
+            'Reciting Surah Al-Ikhlas ten times carries the promised reward of a house built in Paradise.',
+          duaQuote: '“Qul Huwa Allahu Ahad”',
+          duaMeaning: 'Equal in reward to one-third of the Quran (Sahih al-Jami 6472).',
+          streakCount: Math.max(1, nextMetrics.currentStreak),
+          streakLabel: 'Daily Streak',
+          streakUnitSingular: 'day',
+          streakUnitPlural: 'days',
+          completedCount: 10,
+          totalRequired: 10,
+        });
+      }
+      if (authUser && todayLog) {
+        void pushDayLogToCloud(authUser.id, todayLog);
+      }
+    },
+    [authUser, prayer.schedule.now, prayer.schedule.jumuahWeekKey]
   );
 
   const handleNightItemAudioProgress = useCallback(
@@ -402,7 +585,25 @@ export const App: React.FC = () => {
   const handleStartNightSunnah = useCallback((startItemId?: NightSunnahId) => {
     setMode('dashboard');
     saveAppMode('dashboard');
+    setActiveWeeklyItemId(null);
+    setActiveDailyRoutine(null);
     setActiveNightSunnahId(startItemId ?? 'ayatul-kursi');
+  }, []);
+
+  const handleStartWeeklyJumuah = useCallback((startItemId?: WeeklyJumuahId) => {
+    setMode('dashboard');
+    saveAppMode('dashboard');
+    setActiveNightSunnahId(null);
+    setActiveDailyRoutine(null);
+    setActiveWeeklyItemId(startItemId ?? 'kahf');
+  }, []);
+
+  const handleOpenDailyReader = useCallback((routine: SunnahRoutineSpec) => {
+    setMode('dashboard');
+    saveAppMode('dashboard');
+    setActiveNightSunnahId(null);
+    setActiveWeeklyItemId(null);
+    setActiveDailyRoutine(routine);
   }, []);
 
   // =========================================================================
@@ -917,6 +1118,8 @@ export const App: React.FC = () => {
           onToggleShortcuts={() => setShortcutsOpen(true)}
           onGoHome={() => {
             setActiveNightSunnahId(null);
+            setActiveWeeklyItemId(null);
+            setActiveDailyRoutine(null);
             setActiveSurahNumber(null);
             setActiveTrackFileName(null);
           }}
@@ -954,10 +1157,77 @@ export const App: React.FC = () => {
               onNightItemProgress={handleNightItemAudioProgress}
               onBackDashboard={() => setActiveNightSunnahId(null)}
             />
+          ) : activeWeeklyItemId ? (
+            <SunnahRoutineReader
+              items={WEEKLY_JUMUAH_ITEMS}
+              initialItemId={activeWeeklyItemId}
+              modeBadgeLabel="Weekly Jumu'ah"
+              completedIds={dashboardMetrics.currentWeekLog.completedIds}
+              requiredIds={requiredWeeklyIds}
+              repeatsById={{}}
+              streakCount={dashboardMetrics.weeklyStreakCurrent}
+              streakLabel="Jumu'ah Streak"
+              streakUnitSingular="week"
+              streakUnitPlural="weeks"
+              celebrationTitle="MashaAllah! Jumu’ah Sunnah Complete"
+              celebrationSubtitle="May Allah illuminate your week with light between this Friday and the next, and accept your recitation."
+              celebrationDuaQuote="“A light shining between the two Fridays”"
+              celebrationDuaMeaning="Virtue of reciting Surah Al-Kahf on Jumu’ah (Al-Hakim / Al-Bayhaqi, Sahih)."
+              todayHasanat={dashboardMetrics.todayHasanat}
+              reciterId={selectedReciterId}
+              playbackRate={quranPlaybackRate}
+              showTransliteration={showTransliteration}
+              showTranslation={showTranslation}
+              arabicFontSize={arabicFontSize}
+              arabicFont={arabicFont}
+              onReciterChange={handleSelectReciter}
+              onPlaybackRateChange={handleQuranRateChange}
+              onToggleTransliteration={handleToggleTransliteration}
+              onToggleTranslation={handleToggleTranslation}
+              onArabicFontChange={handleArabicFontChange}
+              onAyahCompleted={handleCreditAyahLetters}
+              onItemPassCompleted={(id) => handleWeeklyItemAudioComplete(id as WeeklyJumuahId)}
+              onBackDashboard={() => setActiveWeeklyItemId(null)}
+            />
+          ) : activeDailyRoutine ? (
+            <SunnahRoutineReader
+              items={[activeDailyRoutine]}
+              initialItemId={activeDailyRoutine.id}
+              modeBadgeLabel="Daily Sunnah"
+              completedIds={dashboardMetrics.todayLog.dailyRoutineCompletedIds ?? []}
+              requiredIds={[activeDailyRoutine.id]}
+              repeatsById={dashboardMetrics.todayLog.dailyRoutineRepeats ?? {}}
+              streakCount={dashboardMetrics.currentStreak}
+              streakLabel="Daily Streak"
+              streakUnitSingular="day"
+              streakUnitPlural="days"
+              celebrationTitle={`MashaAllah! ${activeDailyRoutine.title} Complete`}
+              celebrationSubtitle={activeDailyRoutine.virtueNote}
+              celebrationDuaQuote="“SubhanAllahi wa bihamdihi”"
+              celebrationDuaMeaning="May Allah accept your daily remembrance and bless your time."
+              todayHasanat={dashboardMetrics.todayHasanat}
+              reciterId={selectedReciterId}
+              playbackRate={quranPlaybackRate}
+              showTransliteration={showTransliteration}
+              showTranslation={showTranslation}
+              arabicFontSize={arabicFontSize}
+              arabicFont={arabicFont}
+              onReciterChange={handleSelectReciter}
+              onPlaybackRateChange={handleQuranRateChange}
+              onToggleTransliteration={handleToggleTransliteration}
+              onToggleTranslation={handleToggleTranslation}
+              onArabicFontChange={handleArabicFontChange}
+              onAyahCompleted={handleCreditAyahLetters}
+              onItemPassCompleted={(id) => handleIncrementDailyRoutine(id, false)}
+              onBackDashboard={() => setActiveDailyRoutine(null)}
+            />
           ) : (
             <DashboardView
               profile={dashboardState.profile}
               metrics={dashboardMetrics}
+              prayerSchedule={prayer.schedule}
+              isLocatingPrayer={prayer.isLocating}
+              prayerLocationError={prayer.locationError}
               quranProgress={quranProgress}
               userId={authUser?.id ?? null}
               userEmail={authUser?.email ?? null}
@@ -968,6 +1238,14 @@ export const App: React.FC = () => {
               onOpenAuth={() => setAuthModalOpen(true)}
               onStartNightSunnah={handleStartNightSunnah}
               onToggleNightItem={handleToggleNightItem}
+              onStartWeeklyJumuah={handleStartWeeklyJumuah}
+              onToggleWeeklyItem={handleToggleWeeklyItem}
+              onToggleDailyRoutine={handleToggleDailyRoutine}
+              onIncrementDailyRoutine={(id) => handleIncrementDailyRoutine(id, true)}
+              onOpenDailyReader={handleOpenDailyReader}
+              onRequestGpsLocation={() => void prayer.requestGpsLocation()}
+              onResetPrayerLocation={prayer.resetToAutoLocation}
+              onChangePrayerMethod={prayer.setMethod}
               onUpdateProfile={handleUpdateProfile}
               onUpdateReminderPrefs={handleUpdateReminderPrefs}
               onStartFocusSession={handleStartFocusSession}
@@ -1161,17 +1439,22 @@ export const App: React.FC = () => {
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
 
       <NightSunnahCelebrationModal
-        open={dashboardNightCelebration}
+        open={Boolean(dashboardCelebration)}
         sessionHasanat={0}
         todayHasanat={dashboardMetrics.todayHasanat}
-        nightStreak={dashboardMetrics.nightStreakCurrent}
-        completedCount={requiredNightIds.filter((id) =>
-          dashboardMetrics.todayLog.nightSunnahCompletedIds.includes(id)
-        ).length}
-        totalRequired={requiredNightIds.length}
+        nightStreak={dashboardCelebration?.streakCount ?? 1}
+        completedCount={dashboardCelebration?.completedCount ?? 1}
+        totalRequired={dashboardCelebration?.totalRequired ?? 1}
         autoReturnToDashboard={false}
-        onReturnToDashboard={() => setDashboardNightCelebration(false)}
-        onStay={() => setDashboardNightCelebration(false)}
+        title={dashboardCelebration?.title}
+        subtitle={dashboardCelebration?.subtitle}
+        duaQuote={dashboardCelebration?.duaQuote}
+        duaMeaning={dashboardCelebration?.duaMeaning}
+        streakLabel={dashboardCelebration?.streakLabel}
+        streakUnitSingular={dashboardCelebration?.streakUnitSingular}
+        streakUnitPlural={dashboardCelebration?.streakUnitPlural}
+        onReturnToDashboard={() => setDashboardCelebration(null)}
+        onStay={() => setDashboardCelebration(null)}
       />
     </div>
   );

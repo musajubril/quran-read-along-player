@@ -102,6 +102,7 @@ export async function syncAndMergeOnSignIn(
       cloudProfile?.daily_hasanat_goal ?? localDashboard.profile.dailyHasanatGoal,
     nightGoalPreset:
       cloudProfile?.night_goal_preset ?? localDashboard.profile.nightGoalPreset,
+    weeklyGoalPreset: localDashboard.profile.weeklyGoalPreset,
     countRepeatedRecitations: localDashboard.profile.countRepeatedRecitations,
   };
 
@@ -143,6 +144,8 @@ export async function syncAndMergeOnSignIn(
         nightSunnahRepeats: mergedRepeats,
         nightSunnahCompletedIds: mergedCompleted,
         nightSunnahGoalMet: local.nightSunnahGoalMet || row.night_sunnah_goal_met,
+        dailyRoutineRepeats: local.dailyRoutineRepeats ?? {},
+        dailyRoutineCompletedIds: local.dailyRoutineCompletedIds ?? [],
         updatedAt: Math.max(local.updatedAt, Date.parse(row.updated_at) || 0),
       };
     }
@@ -250,6 +253,7 @@ export async function syncAndMergeOnSignIn(
     dashboardState: {
       profile: mergedProfile,
       logsByDate: mergedLogs,
+      weeklyLogsByWeekKey: localDashboard.weeklyLogsByWeekKey ?? {},
     },
     quranProgress: mergedQuranProgress,
     surahProgressMap: mergedSurahMap,

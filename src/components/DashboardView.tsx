@@ -31,11 +31,22 @@ import {
   type NightSunnahId,
 } from '../data/nightSunnah';
 import {
+  getRequiredWeeklyIds,
+  WEEKLY_JUMUAH_ITEMS,
+  type SunnahRoutineSpec,
+  type WeeklyGoalPreset,
+  type WeeklyJumuahId,
+} from '../data/sunnahRoutines';
+import {
   getRequiredNightIds,
   type DashboardMetrics,
   type DashboardProfile,
   type NightSunnahGoalPreset,
 } from '../storage/dashboardStore';
+import type {
+  PrayerMethodId,
+  PrayerScheduleSnapshot,
+} from '../services/prayerTimes';
 import type { QuranReadingProgress } from '../types/quran';
 import type { NightReminderPrefs } from '../services/pushNotifications';
 import {
@@ -46,11 +57,16 @@ import {
   HASANAT_PER_LETTER,
 } from '../utils/hasanat';
 import { BedtimeReminderCard } from './BedtimeReminderCard';
+import { DailySunnahSection } from './DailySunnahSection';
+import { PrayerTimesBar } from './PrayerTimesBar';
 import { QuranContinueHero } from './QuranContinueHero';
 
 interface DashboardViewProps {
   profile: DashboardProfile;
   metrics: DashboardMetrics;
+  prayerSchedule: PrayerScheduleSnapshot;
+  isLocatingPrayer: boolean;
+  prayerLocationError: string | null;
   quranProgress: QuranReadingProgress | null;
   userId: string | null;
   userEmail: string | null;
@@ -61,6 +77,14 @@ interface DashboardViewProps {
   onOpenAuth: () => void;
   onStartNightSunnah: (startItemId?: NightSunnahId) => void;
   onToggleNightItem: (itemId: NightSunnahId) => void;
+  onStartWeeklyJumuah: (startItemId?: WeeklyJumuahId) => void;
+  onToggleWeeklyItem: (itemId: WeeklyJumuahId) => void;
+  onToggleDailyRoutine: (routineId: string) => void;
+  onIncrementDailyRoutine: (routineId: string) => void;
+  onOpenDailyReader: (routine: SunnahRoutineSpec) => void;
+  onRequestGpsLocation: () => void;
+  onResetPrayerLocation: () => void;
+  onChangePrayerMethod: (method: PrayerMethodId) => void;
   onUpdateProfile: (patch: Partial<DashboardProfile>) => void;
   onUpdateReminderPrefs: (patch: Partial<NightReminderPrefs>) => void;
   onStartFocusSession: (minutes: number, target: 'continue' | 'night-sunnah') => void;
@@ -77,6 +101,9 @@ const DAILY_GOAL_OPTIONS = [
 export const DashboardView: React.FC<DashboardViewProps> = ({
   profile,
   metrics,
+  prayerSchedule,
+  isLocatingPrayer,
+  prayerLocationError,
   quranProgress,
   userId,
   userEmail,
@@ -87,6 +114,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAuth,
   onStartNightSunnah,
   onToggleNightItem,
+  onStartWeeklyJumuah,
+  onToggleWeeklyItem,
+  onToggleDailyRoutine,
+  onIncrementDailyRoutine,
+  onOpenDailyReader,
+  onRequestGpsLocation,
+  onResetPrayerLocation,
+  onChangePrayerMethod,
   onUpdateProfile,
   onUpdateReminderPrefs,
   onStartFocusSession,
@@ -100,6 +135,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const requiredNightIds = getRequiredNightIds(profile.nightGoalPreset);
   const completedRequiredNightCount = requiredNightIds.filter((id) =>
     metrics.todayLog.nightSunnahCompletedIds.includes(id)
+  ).length;
+  const requiredWeeklyIds = getRequiredWeeklyIds(profile.weeklyGoalPreset);
+  const completedRequiredWeeklyCount = requiredWeeklyIds.filter((id) =>
+    metrics.currentWeekLog.completedIds.includes(id)
   ).length;
 
   const saveProfileEdits = () => {
@@ -135,10 +174,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <LogIn size={12} /> Sign in to sync across devices
               </button>
             )}
-            {greeting.isNightWindow && !metrics.nightSunnahCompletedToday && (
+            {prayerSchedule.isNightWindow && !metrics.nightSunnahCompletedToday && (
               <span className="dash-night-alert-pill">
                 <Moon size={13} />
-                <span>Night Sunnah time before sleep</span>
+                <span>Night Sunnah active until Fajr ({prayerSchedule.fajrTimeLabel})</span>
+              </span>
+            )}
+            {prayerSchedule.isJumuahWindow && !metrics.weeklyJumuahCompletedThisWeek && (
+              <span className="dash-jumuah-alert-pill">
+                <Sparkles size={13} />
+                <span>Jumu'ah · Read Surah Al-Kahf</span>
               </span>
             )}
           </div>
@@ -223,14 +268,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div className="dash-greeting-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => onStartNightSunnah()}
-          >
-            <Moon size={16} />
-            <span>Night Sunnah ({completedRequiredNightCount}/{requiredNightIds.length})</span>
-          </button>
+          {prayerSchedule.isNightWindow && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => onStartNightSunnah()}
+            >
+              <Moon size={16} />
+              <span>Night Sunnah ({completedRequiredNightCount}/{requiredNightIds.length})</span>
+            </button>
+          )}
+          {prayerSchedule.isJumuahWindow && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => onStartWeeklyJumuah()}
+            >
+              <Sparkles size={16} />
+              <span>Jumu'ah Routine ({completedRequiredWeeklyCount}/{requiredWeeklyIds.length})</span>
+            </button>
+          )}
           <button type="button" className="btn-secondary" onClick={onOpenReelStudio}>
             <Clapperboard size={16} />
             <span>Create Reel Clip</span>
@@ -241,6 +298,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Local Prayer Times Bar (Offline Adhan Calculation + GPS / Method Controls) */}
+      <PrayerTimesBar
+        schedule={prayerSchedule}
+        isLocating={isLocatingPrayer}
+        locationError={prayerLocationError}
+        onRequestGps={onRequestGpsLocation}
+        onResetLocation={onResetPrayerLocation}
+        onChangeMethod={onChangePrayerMethod}
+      />
 
       {/* Continue Reading Hero (if bookmark exists) */}
       {quranProgress && (
@@ -367,7 +434,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <p className="streak-sub">
                   {metrics.nightSunnahCompletedToday
                     ? 'Tonight’s Sunnah verses completed!'
-                    : `${completedRequiredNightCount} of ${requiredNightIds.length} completed tonight`}
+                    : prayerSchedule.isNightWindow
+                      ? `${completedRequiredNightCount} of ${requiredNightIds.length} completed tonight`
+                      : `Unlocks at Maghrib (${prayerSchedule.maghribTimeLabel})`}
                 </p>
               </div>
             </div>
@@ -380,6 +449,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </span>
               </div>
               <div className="streak-best-pill">Best: {metrics.nightStreakLongest}n</div>
+            </div>
+          </article>
+
+          {/* Weekly Jumu'ah Streak */}
+          <article className="streak-card streak-card-weekly">
+            <div className="streak-card-header">
+              <span className="streak-icon-wrap streak-icon-weekly">
+                <Calendar size={20} />
+              </span>
+              <div>
+                <h3 className="streak-title">Weekly Jumu'ah Streak</h3>
+                <p className="streak-sub">
+                  {metrics.weeklyJumuahCompletedThisWeek
+                    ? 'Surah Al-Kahf completed this Jumu’ah!'
+                    : prayerSchedule.isJumuahWindow
+                      ? `Active now · ${completedRequiredWeeklyCount}/${requiredWeeklyIds.length} done`
+                      : `Next: ${prayerSchedule.nextJumuahLabel}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="streak-numbers-row">
+              <div>
+                <span className="streak-big-num">{metrics.weeklyStreakCurrent}</span>
+                <span className="streak-unit">
+                  {metrics.weeklyStreakCurrent === 1 ? 'week' : 'weeks'}
+                </span>
+              </div>
+              <div className="streak-best-pill">Best: {metrics.weeklyStreakLongest}w</div>
             </div>
           </article>
         </div>
@@ -461,126 +559,257 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </article>
       </section>
 
-      {/* Before-Sleep Night Sunnah Routine Checklist */}
-      <section className="night-sunnah-section" aria-label="Before-Sleep Sunnah Verses">
-        <div className="night-sunnah-header">
-          <div>
-            <div className="night-eyebrow">
-              <Moon size={13} />
-              <span>Before-Sleep Sunnah Routine</span>
-            </div>
-            <h2 className="section-heading">Night Protection Verses & Chapters</h2>
-            <p className="section-subheading">
-              Complete your nightly Sunnah recitations before sleeping to earn Hasanat and grow your
-              Night Sunnah Streak.
-            </p>
-          </div>
-
-          <div className="night-header-controls">
-            <div className="filter-tabs" role="tablist" aria-label="Night Sunnah Streak Goal">
-              {(
-                [
-                  ['core', 'Core 5 Verses'],
-                  ['complete', 'All 7 (+ Mulk & Sajdah)'],
-                ] as Array<[NightSunnahGoalPreset, string]>
-              ).map(([preset, label]) => (
-                <button
-                  key={preset}
-                  type="button"
-                  role="tab"
-                  aria-selected={profile.nightGoalPreset === preset}
-                  className={`filter-tab ${
-                    profile.nightGoalPreset === preset ? 'filter-tab-active' : ''
-                  }`}
-                  onClick={() => onUpdateProfile({ nightGoalPreset: preset })}
-                >
-                  {label}
-                </button>
-              ))}
+      {/* Weekly Jumu'ah Sunnah Routine (Shown Strictly Thu Maghrib -> Fri Maghrib) */}
+      {prayerSchedule.isJumuahWindow && (
+        <section className="weekly-sunnah-section" aria-label="Weekly Jumu'ah Sunnah Routine">
+          <div className="night-sunnah-header">
+            <div>
+              <div className="weekly-eyebrow">
+                <Sparkles size={13} />
+                <span>Weekly Jumu'ah Sunnah · Active Until Friday Maghrib</span>
+              </div>
+              <h2 className="section-heading">Friday (Jumu'ah) Chapters & Surah Al-Kahf</h2>
+              <p className="section-subheading">
+                Illuminate the week between two Fridays with Surah Al-Kahf and optional Sunnah
+                Friday chapters.
+              </p>
             </div>
 
-            <button
-              type="button"
-              className="btn-primary btn-sm"
-              onClick={() => onStartNightSunnah()}
-            >
-              <Play size={14} fill="currentColor" />
-              <span>Start Guided Reading</span>
-            </button>
-          </div>
-        </div>
+            <div className="night-header-controls">
+              <div className="filter-tabs" role="tablist" aria-label="Weekly Jumu'ah Streak Goal">
+                {(
+                  [
+                    ['essential', 'Essential (Al-Kahf)'],
+                    ['complete', 'Full Jumu’ah (5 Surahs)'],
+                  ] as Array<[WeeklyGoalPreset, string]>
+                ).map(([preset, label]) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    role="tab"
+                    aria-selected={profile.weeklyGoalPreset === preset}
+                    className={`filter-tab ${
+                      profile.weeklyGoalPreset === preset ? 'filter-tab-active' : ''
+                    }`}
+                    onClick={() => onUpdateProfile({ weeklyGoalPreset: preset })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-        <div className="night-sunnah-grid">
-          {NIGHT_SUNNAH_ITEMS.map((item) => {
-            const isCompleted = metrics.todayLog.nightSunnahCompletedIds.includes(item.id);
-            const repeatsDone = metrics.todayLog.nightSunnahRepeats[item.id] ?? 0;
-            const isRequired = requiredNightIds.includes(item.id);
-            const estHasanat = item.estimatedLetters * item.recommendedRepeats * HASANAT_PER_LETTER;
-
-            return (
-              <article
-                key={item.id}
-                className={`night-item-card ${isCompleted ? 'night-item-done' : ''}`}
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => onStartWeeklyJumuah()}
               >
-                <div className="night-item-top">
-                  <button
-                    type="button"
-                    className="surah-check-btn"
-                    onClick={() => onToggleNightItem(item.id)}
-                    title={
-                      isCompleted
-                        ? 'Mark as unread for tonight'
-                        : 'Mark as recited tonight (+Hasanat)'
-                    }
-                    aria-label={
-                      isCompleted
-                        ? `Unmark ${item.title}`
-                        : `Mark ${item.title} completed tonight`
-                    }
-                  >
-                    {isCompleted ? (
-                      <CheckCircle2 size={20} className="icon-done" />
-                    ) : (
-                      <Circle size={20} className="icon-undone" />
-                    )}
-                  </button>
+                <Play size={14} fill="currentColor" />
+                <span>Start Jumu'ah Reading</span>
+              </button>
+            </div>
+          </div>
 
-                  <div className="night-item-meta">
-                    <div className="night-item-title-row">
-                      <h3 className="night-item-title">{item.title}</h3>
-                      <span className="night-item-arabic" dir="rtl" lang="ar">
-                        {item.arabicTitle}
-                      </span>
-                    </div>
-                    <div className="night-item-badges">
-                      <span className="surah-badge">{item.referenceLabel}</span>
-                      <span className="night-hasanat-pill">
-                        +{formatHasanat(estHasanat)} Hasanat
-                      </span>
-                      {item.recommendedRepeats > 1 && (
-                        <span className="night-repeat-pill">
-                          {repeatsDone}/{item.recommendedRepeats}×
-                        </span>
+          <div className="night-sunnah-grid">
+            {WEEKLY_JUMUAH_ITEMS.map((item) => {
+              const isCompleted = metrics.currentWeekLog.completedIds.includes(item.id);
+              const isRequired = requiredWeeklyIds.includes(item.id);
+              const estHasanat = item.estimatedLetters * HASANAT_PER_LETTER;
+
+              return (
+                <article
+                  key={item.id}
+                  className={`night-item-card ${isCompleted ? 'night-item-done' : ''}`}
+                >
+                  <div className="night-item-top">
+                    <button
+                      type="button"
+                      className="surah-check-btn"
+                      onClick={() => onToggleWeeklyItem(item.id)}
+                      title={
+                        isCompleted
+                          ? 'Mark as unread for this Jumu’ah'
+                          : 'Mark as recited this Jumu’ah (+Hasanat)'
+                      }
+                      aria-label={
+                        isCompleted
+                          ? `Unmark ${item.title}`
+                          : `Mark ${item.title} completed this Jumu'ah`
+                      }
+                    >
+                      {isCompleted ? (
+                        <CheckCircle2 size={20} className="icon-done" />
+                      ) : (
+                        <Circle size={20} className="icon-undone" />
                       )}
-                      {!isRequired && <span className="night-optional-pill">Optional</span>}
-                    </div>
-                    <p className="night-item-virtue">{item.virtueNote}</p>
-                  </div>
+                    </button>
 
+                    <div className="night-item-meta">
+                      <div className="night-item-title-row">
+                        <h3 className="night-item-title">{item.title}</h3>
+                        <span className="night-item-arabic" dir="rtl" lang="ar">
+                          {item.arabicTitle}
+                        </span>
+                      </div>
+                      <div className="night-item-badges">
+                        <span className="surah-badge">{item.referenceLabel}</span>
+                        <span className="night-hasanat-pill">
+                          +{formatHasanat(estHasanat)} Hasanat
+                        </span>
+                        {!isRequired && <span className="night-optional-pill">Optional</span>}
+                      </div>
+                      <p className="night-item-virtue">{item.virtueNote}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm night-read-btn"
+                      onClick={() => onStartWeeklyJumuah(item.id)}
+                    >
+                      <Play size={13} fill="currentColor" />
+                      <span>Read</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Daily Prayer-Aware Sunnah Routines (Post-Fard, Morning/Evening, Al-Imran, Kafirun/Ikhlas, Al-Ikhlas x10) */}
+      <DailySunnahSection
+        schedule={prayerSchedule}
+        completedIds={metrics.todayLog.dailyRoutineCompletedIds ?? []}
+        repeatsById={metrics.todayLog.dailyRoutineRepeats ?? {}}
+        onToggleDailyRoutine={onToggleDailyRoutine}
+        onIncrementDailyRoutine={onIncrementDailyRoutine}
+        onOpenDailyReader={onOpenDailyReader}
+      />
+
+      {/* Before-Sleep Night Sunnah Routine Checklist — Strictly Visible Maghrib -> Fajr ONLY */}
+      {prayerSchedule.isNightWindow && (
+        <section className="night-sunnah-section" aria-label="Before-Sleep Sunnah Verses">
+          <div className="night-sunnah-header">
+            <div>
+              <div className="night-eyebrow">
+                <Moon size={13} />
+                <span>
+                  Before-Sleep Sunnah Routine · Active Until Fajr ({prayerSchedule.fajrTimeLabel})
+                </span>
+              </div>
+              <h2 className="section-heading">Night Protection Verses & Chapters</h2>
+              <p className="section-subheading">
+                Complete your nightly Sunnah recitations before sleeping to earn Hasanat and grow
+                your Night Sunnah Streak.
+              </p>
+            </div>
+
+            <div className="night-header-controls">
+              <div className="filter-tabs" role="tablist" aria-label="Night Sunnah Streak Goal">
+                {(
+                  [
+                    ['core', 'Core 5 Verses'],
+                    ['complete', 'All 7 (+ Mulk & Sajdah)'],
+                  ] as Array<[NightSunnahGoalPreset, string]>
+                ).map(([preset, label]) => (
                   <button
+                    key={preset}
                     type="button"
-                    className="btn-secondary btn-sm night-read-btn"
-                    onClick={() => onStartNightSunnah(item.id)}
+                    role="tab"
+                    aria-selected={profile.nightGoalPreset === preset}
+                    className={`filter-tab ${
+                      profile.nightGoalPreset === preset ? 'filter-tab-active' : ''
+                    }`}
+                    onClick={() => onUpdateProfile({ nightGoalPreset: preset })}
                   >
-                    <Play size={13} fill="currentColor" />
-                    <span>Read</span>
+                    {label}
                   </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                onClick={() => onStartNightSunnah()}
+              >
+                <Play size={14} fill="currentColor" />
+                <span>Start Guided Reading</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="night-sunnah-grid">
+            {NIGHT_SUNNAH_ITEMS.map((item) => {
+              const isCompleted = metrics.todayLog.nightSunnahCompletedIds.includes(item.id);
+              const repeatsDone = metrics.todayLog.nightSunnahRepeats[item.id] ?? 0;
+              const isRequired = requiredNightIds.includes(item.id);
+              const estHasanat = item.estimatedLetters * item.recommendedRepeats * HASANAT_PER_LETTER;
+
+              return (
+                <article
+                  key={item.id}
+                  className={`night-item-card ${isCompleted ? 'night-item-done' : ''}`}
+                >
+                  <div className="night-item-top">
+                    <button
+                      type="button"
+                      className="surah-check-btn"
+                      onClick={() => onToggleNightItem(item.id)}
+                      title={
+                        isCompleted
+                          ? 'Mark as unread for tonight'
+                          : 'Mark as recited tonight (+Hasanat)'
+                      }
+                      aria-label={
+                        isCompleted
+                          ? `Unmark ${item.title}`
+                          : `Mark ${item.title} completed tonight`
+                      }
+                    >
+                      {isCompleted ? (
+                        <CheckCircle2 size={20} className="icon-done" />
+                      ) : (
+                        <Circle size={20} className="icon-undone" />
+                      )}
+                    </button>
+
+                    <div className="night-item-meta">
+                      <div className="night-item-title-row">
+                        <h3 className="night-item-title">{item.title}</h3>
+                        <span className="night-item-arabic" dir="rtl" lang="ar">
+                          {item.arabicTitle}
+                        </span>
+                      </div>
+                      <div className="night-item-badges">
+                        <span className="surah-badge">{item.referenceLabel}</span>
+                        <span className="night-hasanat-pill">
+                          +{formatHasanat(estHasanat)} Hasanat
+                        </span>
+                        {item.recommendedRepeats > 1 && (
+                          <span className="night-repeat-pill">
+                            {repeatsDone}/{item.recommendedRepeats}×
+                          </span>
+                        )}
+                        {!isRequired && <span className="night-optional-pill">Optional</span>}
+                      </div>
+                      <p className="night-item-virtue">{item.virtueNote}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm night-read-btn"
+                      onClick={() => onStartNightSunnah(item.id)}
+                    >
+                      <Play size={13} fill="currentColor" />
+                      <span>Read</span>
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Bedtime Web Push Reminders & PWA Soft Focus Lock-In */}
       <BedtimeReminderCard

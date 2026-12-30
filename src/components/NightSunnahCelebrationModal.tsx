@@ -12,6 +12,14 @@ interface NightSunnahCelebrationModalProps {
   autoReturnToDashboard: boolean;
   onReturnToDashboard: () => void;
   onStay: () => void;
+  /** Optional overrides so Weekly Jumu'ah & Daily Sunnah routines can reuse this confetti celebration */
+  title?: string;
+  subtitle?: string;
+  duaQuote?: string;
+  duaMeaning?: string;
+  streakLabel?: string;
+  streakUnitSingular?: string;
+  streakUnitPlural?: string;
 }
 
 interface ConfettiPiece {
@@ -53,6 +61,13 @@ export const NightSunnahCelebrationModal: React.FC<NightSunnahCelebrationModalPr
   autoReturnToDashboard,
   onReturnToDashboard,
   onStay,
+  title = 'MashaAllah! Night Sunnah Complete',
+  subtitle = 'May Allah accept your recitation, grant you peaceful rest, and protect you through the night.',
+  duaQuote = '“Bismika Allahumma amootu wa ahyaa”',
+  duaMeaning = 'In Your name, O Allah, I die and I live.',
+  streakLabel = 'Night Streak',
+  streakUnitSingular = 'night',
+  streakUnitPlural = 'nights',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(AUTO_REDIRECT_SECONDS);
@@ -249,13 +264,10 @@ export const NightSunnahCelebrationModal: React.FC<NightSunnahCelebrationModalPr
         </p>
 
         <h2 id="celebration-title" className="celebration-title">
-          MashaAllah! Night Sunnah Complete
+          {title}
         </h2>
 
-        <p className="celebration-subtitle">
-          May Allah accept your recitation, grant you peaceful rest, and protect you through the
-          night.
-        </p>
+        <p className="celebration-subtitle">{subtitle}</p>
 
         <div className="celebration-stats-row">
           <div className="celebration-stat">
@@ -269,7 +281,7 @@ export const NightSunnahCelebrationModal: React.FC<NightSunnahCelebrationModalPr
 
           <div className="celebration-stat">
             <span className="celebration-stat-label">
-              <Sparkles size={13} /> {sessionHasanat > 0 ? 'Earned Tonight' : "Today's Hasanat"}
+              <Sparkles size={13} /> {sessionHasanat > 0 ? 'Earned Session' : "Today's Hasanat"}
             </span>
             <strong className="celebration-stat-value">
               {sessionHasanat > 0 ? `+${formatHasanat(displayHasanat)}` : formatHasanat(displayHasanat)}
@@ -278,10 +290,11 @@ export const NightSunnahCelebrationModal: React.FC<NightSunnahCelebrationModalPr
 
           <div className="celebration-stat">
             <span className="celebration-stat-label">
-              <Flame size={13} /> Night Streak
+              <Flame size={13} /> {streakLabel}
             </span>
             <strong className="celebration-stat-value">
-              {Math.max(1, nightStreak)} {Math.max(1, nightStreak) === 1 ? 'night' : 'nights'}
+              {Math.max(1, nightStreak)}{' '}
+              {Math.max(1, nightStreak) === 1 ? streakUnitSingular : streakUnitPlural}
             </strong>
           </div>
         </div>
@@ -289,7 +302,7 @@ export const NightSunnahCelebrationModal: React.FC<NightSunnahCelebrationModalPr
         <div className="celebration-dua-box">
           <Award size={15} className="shrink-0" />
           <span>
-            <em>“Bismika Allahumma amootu wa ahyaa”</em> — In Your name, O Allah, I die and I live.
+            <em>{duaQuote}</em> — {duaMeaning}
           </span>
         </div>
 

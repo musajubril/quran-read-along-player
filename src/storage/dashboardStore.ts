@@ -5,6 +5,13 @@ import {
   type NightSunnahId,
 } from '../data/nightSunnah';
 import {
+  getRequiredWeeklyIds,
+  getWeeklyJumuahItem,
+  resolveDailyRoutineById,
+  type WeeklyGoalPreset,
+  type WeeklyJumuahId,
+} from '../data/sunnahRoutines';
+import {
   addDaysToDateKey,
   getLocalDateKey,
   HASANAT_PER_LETTER,
@@ -13,6 +20,14 @@ import {
 const DASHBOARD_STORAGE_KEY = 'quran_dashboard_state_v1';
 
 export type NightSunnahGoalPreset = 'core' | 'complete';
+
+export interface WeeklyJumuahLog {
+  /** Canonical Friday YYYY-MM-DD key */
+  weekKey: string;
+  completedIds: WeeklyJumuahId[];
+  goalMet: boolean;
+  updatedAt: number;
+}
 
 export interface DailyReadingLog {
   /** Local calendar date YYYY-MM-DD */
@@ -25,6 +40,9 @@ export interface DailyReadingLog {
   nightSunnahCompletedIds: NightSunnahId[];
   /** True once user finishes all items required by their Night Sunnah goal preset */
   nightSunnahGoalMet: boolean;
+  /** Daily Sunnah routines (Post-Fard, Al-Imran, Kafirun/Ikhlas, Morning/Evening Quls, Ikhlas x10) */
+  dailyRoutineRepeats?: Record<string, number>;
+  dailyRoutineCompletedIds?: string[];
   updatedAt: number;
 }
 
@@ -32,12 +50,14 @@ export interface DashboardProfile {
   displayName: string;
   dailyHasanatGoal: number;
   nightGoalPreset: NightSunnahGoalPreset;
+  weeklyGoalPreset: WeeklyGoalPreset;
   countRepeatedRecitations: boolean;
 }
 
 export interface DashboardState {
   profile: DashboardProfile;
   logsByDate: Record<string, DailyReadingLog>;
+  weeklyLogsByWeekKey: Record<string, WeeklyJumuahLog>;
 }
 
 export interface CalendarDayCell {
@@ -72,6 +92,11 @@ export interface DashboardMetrics {
   nightStreakCurrent: number;
   nightStreakLongest: number;
   nightSunnahCompletedToday: boolean;
+  weeklyStreakCurrent: number;
+  weeklyStreakLongest: number;
+  weeklyJumuahCompletedThisWeek: boolean;
+  currentWeekKey: string;
+  currentWeekLog: WeeklyJumuahLog;
   todayLog: DailyReadingLog;
   last30Days: CalendarDayCell[];
 }
@@ -85,6 +110,17 @@ export function createEmptyDayLog(date: string): DailyReadingLog {
     nightSunnahRepeats: {},
     nightSunnahCompletedIds: [],
     nightSunnahGoalMet: false,
+    dailyRoutineRepeats: {},
+    dailyRoutineCompletedIds: [],
+    updatedAt: Date.now(),
+  };
+}
+
+export function createEmptyWeeklyLog(weekKey: string): WeeklyJumuahLog {
+  return {
+    weekKey,
+    completedIds: [],
+    goalMet: false,
     updatedAt: Date.now(),
   };
 }
@@ -99,9 +135,11 @@ function getDefaultDashboardState(): DashboardState {
       displayName: 'Reader',
       dailyHasanatGoal: 5000,
       nightGoalPreset: 'core',
+      weeklyGoalPreset: 'essential',
       countRepeatedRecitations: true,
     },
     logsByDate: {},
+    weeklyLogsByWeekKey: {},
   };
 }
 
@@ -124,6 +162,8 @@ export function loadDashboardState(): DashboardState {
           : defaults.profile.dailyHasanatGoal,
       nightGoalPreset:
         parsed.profile?.nightGoalPreset === 'complete' ? 'complete' : 'core',
+      weeklyGoalPreset:
+        parsed.profile?.weeklyGoalPreset === 'complete' ? 'complete' : 'essential',
       countRepeatedRecitations:
         typeof parsed.profile?.countRepeatedRecitations === 'boolean'
           ? parsed.profile.countRepeatedRecitations
@@ -135,7 +175,12 @@ export function loadDashboardState(): DashboardState {
         ? parsed.logsByDate
         : {};
 
-    return { profile, logsByDate };
+    const weeklyLogsByWeekKey =
+      parsed.weeklyLogsByWeekKey && typeof parsed.weeklyLogsByWeekKey === 'object'
+        ? parsed.weeklyLogsByWeekKey
+        : {};
+
+    return { profile, logsByDate, weeklyLogsByWeekKey };
   } catch {
     return getDefaultDashboardState();
   }
@@ -255,6 +300,156 @@ export function toggleNightSunnahItem(
   return nextState;
 }
 
+/**
+ * Records progress (or toggles completion) for any Daily Sunnah routine
+ * (Post-Fard Ayat al-Kursi / Three Quls, Morning/Evening Quls, Al-Imran,
+ * Kafirun & Ikhlas, or Surah Al-Ikhlas x10).
+ */
+export function recordDailyRoutineProgress(
+  state: DashboardState,
+  routineId: string,
+  options: {
+    incrementRepeat?: boolean;
+    creditEstimatedHasanat?: boolean;
+  } = {},
+  dateKey: string = getLocalDateKey()
+): DashboardState {
+  const spec = resolveDailyRoutineById(routineId);
+  if (!spec) return state;
+
+  const existing = state.logsByDate[dateKey] ?? createEmptyDayLog(dateKey);
+  const existingRepeats = existing.dailyRoutineRepeats ?? {};
+  const existingCompleted = existing.dailyRoutineCompletedIds ?? [];
+  const currentRepeats = existingRepeats[routineId] ?? 0;
+  const alreadyCompleted = existingCompleted.includes(routineId);
+
+  let nextRepeats = currentRepeats;
+  let nextCompleted = [...existingCompleted];
+  let addedLetters = 0;
+  let addedAyahs = 0;
+  const totalAyahsPerPass = spec.segments.reduce(
+    (sum, s) => sum + (s.endAyah - s.startAyah + 1),
+    0
+  );
+
+  if (options.incrementRepeat) {
+    nextRepeats = Math.min(spec.recommendedRepeats, currentRepeats + 1);
+    if (nextRepeats >= spec.recommendedRepeats && !alreadyCompleted) {
+      nextCompleted.push(routineId);
+    }
+    if (options.creditEstimatedHasanat && nextRepeats > currentRepeats) {
+      addedLetters = spec.estimatedLetters;
+      addedAyahs = totalAyahsPerPass;
+    }
+  } else if (alreadyCompleted) {
+    nextRepeats = 0;
+    nextCompleted = nextCompleted.filter((id) => id !== routineId);
+  } else {
+    nextRepeats = spec.recommendedRepeats;
+    nextCompleted.push(routineId);
+    if (options.creditEstimatedHasanat) {
+      const remainingReps = Math.max(1, spec.recommendedRepeats - currentRepeats);
+      addedLetters = spec.estimatedLetters * remainingReps;
+      addedAyahs = totalAyahsPerPass * remainingReps;
+    }
+  }
+
+  const nextLetters = existing.lettersRecited + addedLetters;
+  const updatedLog: DailyReadingLog = {
+    ...existing,
+    lettersRecited: nextLetters,
+    hasanat: nextLetters * HASANAT_PER_LETTER,
+    ayahsRecited: existing.ayahsRecited + addedAyahs,
+    dailyRoutineRepeats: {
+      ...existingRepeats,
+      [routineId]: nextRepeats,
+    },
+    dailyRoutineCompletedIds: nextCompleted,
+    updatedAt: Date.now(),
+  };
+
+  const nextState: DashboardState = {
+    ...state,
+    logsByDate: {
+      ...state.logsByDate,
+      [dateKey]: updatedLog,
+    },
+  };
+  saveDashboardState(nextState);
+  return nextState;
+}
+
+/**
+ * Records or toggles completion of a Weekly Jumu'ah chapter (Surah Al-Kahf + optional Friday Surahs).
+ */
+export function toggleWeeklyJumuahItem(
+  state: DashboardState,
+  itemId: WeeklyJumuahId,
+  weekKey: string,
+  options: {
+    forceComplete?: boolean;
+    creditEstimatedHasanat?: boolean;
+  } = {},
+  dateKey: string = getLocalDateKey()
+): DashboardState {
+  const item = getWeeklyJumuahItem(itemId);
+  const existingWeek = state.weeklyLogsByWeekKey[weekKey] ?? createEmptyWeeklyLog(weekKey);
+  const alreadyDone = existingWeek.completedIds.includes(itemId);
+
+  let nextCompletedIds = [...existingWeek.completedIds];
+  let addedLetters = 0;
+  let addedAyahs = 0;
+
+  if (options.forceComplete) {
+    if (!alreadyDone) nextCompletedIds.push(itemId);
+  } else if (alreadyDone) {
+    nextCompletedIds = nextCompletedIds.filter((id) => id !== itemId);
+  } else {
+    nextCompletedIds.push(itemId);
+    if (options.creditEstimatedHasanat) {
+      addedLetters = item.estimatedLetters;
+      addedAyahs = item.segments.reduce((s, seg) => s + (seg.endAyah - seg.startAyah + 1), 0);
+    }
+  }
+
+  const requiredWeekly = getRequiredWeeklyIds(state.profile.weeklyGoalPreset);
+  const goalMet = requiredWeekly.every((id) => nextCompletedIds.includes(id));
+
+  const updatedWeek: WeeklyJumuahLog = {
+    ...existingWeek,
+    completedIds: nextCompletedIds,
+    goalMet,
+    updatedAt: Date.now(),
+  };
+
+  let nextLogsByDate = state.logsByDate;
+  if (addedLetters > 0) {
+    const existingDay = state.logsByDate[dateKey] ?? createEmptyDayLog(dateKey);
+    const nextLetters = existingDay.lettersRecited + addedLetters;
+    nextLogsByDate = {
+      ...state.logsByDate,
+      [dateKey]: {
+        ...existingDay,
+        lettersRecited: nextLetters,
+        hasanat: nextLetters * HASANAT_PER_LETTER,
+        ayahsRecited: existingDay.ayahsRecited + addedAyahs,
+        updatedAt: Date.now(),
+      },
+    };
+  }
+
+  const nextState: DashboardState = {
+    ...state,
+    logsByDate: nextLogsByDate,
+    weeklyLogsByWeekKey: {
+      ...state.weeklyLogsByWeekKey,
+      [weekKey]: updatedWeek,
+    },
+  };
+  saveDashboardState(nextState);
+  return nextState;
+}
+
 export function updateDashboardProfile(
   state: DashboardState,
   patch: Partial<DashboardProfile>
@@ -277,9 +472,23 @@ export function updateDashboardProfile(
     };
   }
 
+  // Re-evaluate weekly goalMet if weeklyGoalPreset changed
+  const nextWeeklyLogs = { ...state.weeklyLogsByWeekKey };
+  if (patch.weeklyGoalPreset) {
+    const reqW = getRequiredWeeklyIds(nextProfile.weeklyGoalPreset);
+    for (const [wk, wlog] of Object.entries(nextWeeklyLogs)) {
+      if (!wlog) continue;
+      nextWeeklyLogs[wk] = {
+        ...wlog,
+        goalMet: reqW.every((id) => wlog.completedIds.includes(id)),
+      };
+    }
+  }
+
   const nextState: DashboardState = {
     profile: nextProfile,
     logsByDate: nextLogs,
+    weeklyLogsByWeekKey: nextWeeklyLogs,
   };
   saveDashboardState(nextState);
   return nextState;
@@ -321,15 +530,53 @@ function computeStreaks(
   return { current, longest };
 }
 
+function computeWeeklyStreaks(
+  completedWeekSet: Set<string>,
+  currentWeekKey: string
+): { current: number; longest: number } {
+  if (completedWeekSet.size === 0) return { current: 0, longest: 0 };
+
+  let current = 0;
+  let cursor = completedWeekSet.has(currentWeekKey)
+    ? currentWeekKey
+    : addDaysToDateKey(currentWeekKey, -7);
+
+  while (completedWeekSet.has(cursor)) {
+    current += 1;
+    cursor = addDaysToDateKey(cursor, -7);
+  }
+
+  const sortedWeeks = Array.from(completedWeekSet).sort();
+  let longest = 0;
+  let run = 0;
+  let prev: string | null = null;
+  for (const w of sortedWeeks) {
+    if (prev !== null && addDaysToDateKey(prev, 7) === w) {
+      run += 1;
+    } else {
+      run = 1;
+    }
+    if (run > longest) longest = run;
+    prev = w;
+  }
+
+  return { current, longest };
+}
+
 export function computeDashboardMetrics(
   state: DashboardState,
-  now: Date = new Date()
+  now: Date = new Date(),
+  activeWeekKey?: string
 ): DashboardMetrics {
   const todayKey = getLocalDateKey(now);
   const currentMonthPrefix = todayKey.slice(0, 7); // YYYY-MM
   const weekStartKey = addDaysToDateKey(todayKey, -6);
 
   const todayLog = state.logsByDate[todayKey] ?? createEmptyDayLog(todayKey);
+  const fallbackDaysSinceFri = (now.getDay() - 5 + 7) % 7;
+  const currentWeekKey = activeWeekKey ?? addDaysToDateKey(todayKey, -fallbackDaysSinceFri);
+  const currentWeekLog =
+    state.weeklyLogsByWeekKey?.[currentWeekKey] ?? createEmptyWeeklyLog(currentWeekKey);
 
   let weekHasanat = 0;
   let weekLetters = 0;
@@ -345,7 +592,10 @@ export function computeDashboardMetrics(
 
   for (const [dateKey, log] of Object.entries(state.logsByDate)) {
     if (!log) continue;
-    const isActiveDay = log.hasanat > 0 || log.nightSunnahCompletedIds.length > 0;
+    const isActiveDay =
+      log.hasanat > 0 ||
+      log.nightSunnahCompletedIds.length > 0 ||
+      (log.dailyRoutineCompletedIds?.length ?? 0) > 0;
     if (isActiveDay) {
       activeReadingDates.add(dateKey);
       if (!earliestActiveDate || dateKey < earliestActiveDate) {
@@ -370,8 +620,14 @@ export function computeDashboardMetrics(
     }
   }
 
+  const completedWeekSet = new Set<string>();
+  for (const [wk, wlog] of Object.entries(state.weeklyLogsByWeekKey ?? {})) {
+    if (wlog?.goalMet) completedWeekSet.add(wk);
+  }
+
   const readingStreaks = computeStreaks(activeReadingDates, todayKey);
   const nightStreaks = computeStreaks(nightSunnahDates, todayKey);
+  const weeklyStreaks = computeWeeklyStreaks(completedWeekSet, currentWeekKey);
 
   // Build 30-day visual calendar showing read days vs missed days clearly
   const last30Days: CalendarDayCell[] = [];
@@ -383,7 +639,10 @@ export function computeDashboardMetrics(
     const dt = new Date(y, m - 1, d);
     const log = state.logsByDate[key];
     const hasActivity = Boolean(
-      log && (log.hasanat > 0 || log.nightSunnahCompletedIds.length > 0)
+      log &&
+        (log.hasanat > 0 ||
+          log.nightSunnahCompletedIds.length > 0 ||
+          (log.dailyRoutineCompletedIds?.length ?? 0) > 0)
     );
 
     let status: CalendarDayCell['status'];
@@ -436,6 +695,11 @@ export function computeDashboardMetrics(
     nightStreakCurrent: nightStreaks.current,
     nightStreakLongest: nightStreaks.longest,
     nightSunnahCompletedToday: todayLog.nightSunnahGoalMet,
+    weeklyStreakCurrent: weeklyStreaks.current,
+    weeklyStreakLongest: weeklyStreaks.longest,
+    weeklyJumuahCompletedThisWeek: currentWeekLog.goalMet,
+    currentWeekKey,
+    currentWeekLog,
     todayLog,
     last30Days,
   };

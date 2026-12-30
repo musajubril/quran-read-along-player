@@ -4058,3 +4058,454 @@ code {
     padding: 10px 12px;
   }
 }
+
+/* ==========================================================================
+   Prayer-Time-Aware Local Schedule Bar, Daily Routines & Weekly Jumu'ah
+   ========================================================================== */
+
+.prayer-bar-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prayer-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prayer-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prayer-period-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+.prayer-period-day {
+  background: var(--gold-100);
+  color: var(--gold-600);
+}
+
+.prayer-period-night {
+  background: #e9edfc;
+  color: #344489;
+}
+
+.prayer-loc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.prayer-next-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.prayer-bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prayer-loc-error {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--rust-600);
+}
+
+.prayer-times-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.prayer-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface-warm);
+  border: 1px solid var(--border-light);
+}
+
+.prayer-slot-active {
+  background: var(--teal-100);
+  border-color: var(--teal-700);
+}
+
+.prayer-slot-passed {
+  opacity: 0.72;
+}
+
+.prayer-slot-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.prayer-slot-time {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dash-jumuah-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--emerald-600);
+  background: var(--emerald-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+/* Weekly Jumu'ah Streak Card & Section */
+.streak-card-weekly {
+  background: linear-gradient(135deg, #ffffff 0%, #f1faf5 100%);
+  border-color: #bfe3cf;
+}
+
+.streak-icon-weekly {
+  background: var(--emerald-100);
+  color: var(--emerald-600);
+}
+
+.weekly-sunnah-section {
+  background: linear-gradient(180deg, #ffffff 0%, #f2fbf6 100%);
+  border: 1px solid #bfe3cf;
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.weekly-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--emerald-600);
+  background: var(--emerald-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+/* Daily Sunnah Routines Section */
+.daily-sunnah-section {
+  background: linear-gradient(180deg, #ffffff 0%, #fcf8ef 100%);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.daily-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 4px 10px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+
+.daily-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.daily-subblock-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.daily-subblock-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--teal-900);
+}
+
+.daily-subblock-meta {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.routine-when-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.routine-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--emerald-600);
+  background: var(--emerald-100);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.routine-segment-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--teal-800);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.routine-segment-divider::before,
+.routine-segment-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-light);
+}
+
+/* Obligatory (Fard) 5-Prayer Interactive Tabs */
+.fard-prayer-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.fard-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  color: var(--teal-900);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 100ms ease;
+}
+
+.fard-tab-btn:hover {
+  border-color: var(--teal-700);
+}
+
+.fard-tab-active {
+  background: var(--teal-800);
+  border-color: var(--teal-800);
+  color: #fff;
+}
+
+.fard-tab-done:not(.fard-tab-active) {
+  background: var(--emerald-100);
+  border-color: #a9d9be;
+  color: var(--emerald-600);
+}
+
+.fard-tab-upcoming:not(.fard-tab-active) {
+  opacity: 0.7;
+}
+
+.fard-tab-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.fard-tab-time {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.fard-now-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--gold-500);
+}
+
+/* Anytime Today: Surah Al-Ikhlas x10 Card */
+.ikhlas10-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ikhlas10-main {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ikhlas10-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--gold-100);
+  color: var(--gold-600);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ikhlas10-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ikhlas10-progress-row {
+  margin-top: 4px;
+  max-width: 340px;
+}
+
+.ikhlas10-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Dark Theme Overrides for Prayer Bar, Daily & Weekly Sections */
+:root[data-theme='dark'] .prayer-period-night {
+  background: #1d2642;
+  color: #a9b9f8;
+}
+
+:root[data-theme='dark'] .prayer-period-day {
+  background: #2b2314;
+  color: #f5c84c;
+}
+
+:root[data-theme='dark'] .prayer-slot {
+  background: #122022;
+  border-color: var(--border-light);
+}
+
+:root[data-theme='dark'] .prayer-slot-active {
+  background: #163234;
+  border-color: var(--emerald-500);
+}
+
+:root[data-theme='dark'] .prayer-slot-name,
+:root[data-theme='dark'] .daily-subblock-title {
+  color: #eef4f2;
+}
+
+:root[data-theme='dark'] .streak-card-weekly {
+  background: linear-gradient(135deg, #102022 0%, #102920 100%);
+  border-color: #214a39;
+}
+
+:root[data-theme='dark'] .weekly-sunnah-section {
+  background: linear-gradient(180deg, #111e20 0%, #10261e 100%);
+  border-color: #224b3a;
+}
+
+:root[data-theme='dark'] .daily-sunnah-section {
+  background: linear-gradient(180deg, #111e20 0%, #162221 100%);
+  border-color: var(--border-light);
+}
+
+:root[data-theme='dark'] .fard-tab-btn {
+  background: #132123;
+  border-color: var(--border-light);
+  color: #eef4f2;
+}
+
+:root[data-theme='dark'] .fard-tab-active {
+  background: var(--teal-700);
+  border-color: var(--emerald-500);
+  color: #fff;
+}
+
+:root[data-theme='dark'] .ikhlas10-card {
+  background: #122022;
+  border-color: var(--border-light);
+}
+
+@media (max-width: 720px) {
+  .prayer-times-strip,
+  .fard-prayer-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
