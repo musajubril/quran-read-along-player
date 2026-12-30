@@ -17,6 +17,8 @@ export interface QuranReciter {
   englishName: string; // e.g. "Mishary Rashid Alafasy"
   arabicName: string;
   style?: string;
+  /** Optional EveryAyah subfolder when audio is served from everyayah.com instead of Islamic Network CDN */
+  everyAyahSubfolder?: string;
 }
 
 export interface QuranAyah {

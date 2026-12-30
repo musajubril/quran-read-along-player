@@ -3,6 +3,10 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const EVERYAYAH_RECITERS: Record<string, string> = {
+  'ar.salahbukhatir': 'Salaah_AbdulRahman_Bukhatir_128kbps',
+};
+
 /**
  * Mirrors Vercel's /api/audio-proxy serverless function during local `vite dev`.
  */
@@ -15,6 +19,7 @@ function localAudioProxyPlugin(): Plugin {
         const parsed = new URL(req.url, 'http://localhost');
         const reciter = (parsed.searchParams.get('reciter') ?? '').trim();
         const ayahNum = Number(parsed.searchParams.get('ayah'));
+        const code = (parsed.searchParams.get('code') ?? '').trim();
 
         if (
           !/^[a-z0-9._-]{2,40}$/i.test(reciter) ||
@@ -24,6 +29,34 @@ function localAudioProxyPlugin(): Plugin {
         ) {
           res.statusCode = 400;
           res.end('Invalid reciter or ayah');
+          return;
+        }
+
+        const everyAyahFolder = EVERYAYAH_RECITERS[reciter];
+        if (everyAyahFolder) {
+          if (!/^\d{6}$/.test(code)) {
+            res.statusCode = 400;
+            res.end('Invalid EveryAyah code');
+            return;
+          }
+          try {
+            const upstream = await fetch(
+              `https://everyayah.com/data/${everyAyahFolder}/${code}.mp3`
+            );
+            if (upstream.ok) {
+              const buf = Buffer.from(await upstream.arrayBuffer());
+              res.setHeader('Content-Type', 'audio/mpeg');
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.setHeader('Cache-Control', 'public, max-age=86400');
+              res.statusCode = 200;
+              res.end(buf);
+              return;
+            }
+          } catch {
+            // Fall through to 502
+          }
+          res.statusCode = 502;
+          res.end('Upstream audio fetch failed');
           return;
         }
 

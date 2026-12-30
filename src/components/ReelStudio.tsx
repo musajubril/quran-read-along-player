@@ -565,7 +565,8 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
           </div>
           <h1 className="section-heading">Create Synced Quran Reels & Status Clips</h1>
           <p className="section-subheading">
-            Pick a Surah passage, choose any of our 16 reciters and background art, preview live,
+            Pick a Surah passage, choose any of our {FEATURED_RECITERS.length} reciters and
+            background art, preview live,
             and export a ready-to-share MP4 video for WhatsApp Status, Instagram Reels, TikTok, or
             Shorts.
           </p>

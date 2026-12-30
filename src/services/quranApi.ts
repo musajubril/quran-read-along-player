@@ -63,6 +63,13 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     style: 'Murattal',
   },
   {
+    identifier: 'ar.salahbukhatir',
+    englishName: 'Salah Bukhatir',
+    arabicName: 'صلاح بو خاطر',
+    style: 'Murattal',
+    everyAyahSubfolder: 'Salaah_AbdulRahman_Bukhatir_128kbps',
+  },
+  {
     identifier: 'ar.muhammadayyoub',
     englishName: 'Muhammad Ayyoub',
     arabicName: 'محمد أيوب',
@@ -230,10 +237,25 @@ interface AlQuranEditionBlock {
   };
 }
 
-function buildAudioUrls(reciterId: string, globalAyahNumber: number): {
+function buildAudioUrls(
+  reciterId: string,
+  globalAyahNumber: number,
+  surahNumber: number,
+  ayahNumberInSurah: number
+): {
   primary: string;
   fallbacks: string[];
 } {
+  const reciter = FEATURED_RECITERS.find((r) => r.identifier === reciterId);
+  if (reciter?.everyAyahSubfolder) {
+    const sss = String(surahNumber).padStart(3, '0');
+    const aaa = String(ayahNumberInSurah).padStart(3, '0');
+    return {
+      primary: `https://everyayah.com/data/${reciter.everyAyahSubfolder}/${sss}${aaa}.mp3`,
+      fallbacks: [],
+    };
+  }
+
   return {
     primary: `https://cdn.islamic.network/quran/audio/128/${reciterId}/${globalAyahNumber}.mp3`,
     fallbacks: [
@@ -262,7 +284,7 @@ export async function fetchSurahDetail(
           reciterId,
           hasBismillahHeader: surahNumber !== 1 && surahNumber !== 9,
           ayahs: cached.ayahs.map((a) => {
-            const urls = buildAudioUrls(reciterId, a.number);
+            const urls = buildAudioUrls(reciterId, a.number, surahNumber, a.numberInSurah);
             return {
               ...a,
               audioUrl: urls.primary,
@@ -276,9 +298,13 @@ export async function fetchSurahDetail(
     // Fallback to fresh API fetch
   }
 
-  const url = `${API_BASE}/surah/${surahNumber}/editions/quran-uthmani,en.transliteration,en.sahih,${encodeURIComponent(
-    reciterId
-  )}`;
+  const reciter = getReciterById(reciterId);
+  const usesEveryAyah = Boolean(reciter.everyAyahSubfolder);
+  const editions = usesEveryAyah
+    ? 'quran-uthmani,en.transliteration,en.sahih'
+    : `quran-uthmani,en.transliteration,en.sahih,${encodeURIComponent(reciterId)}`;
+
+  const url = `${API_BASE}/surah/${surahNumber}/editions/${editions}`;
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Unable to load Surah ${surahNumber} (HTTP ${response.status}).`);
@@ -292,7 +318,9 @@ export async function fetchSurahDetail(
   const arabicBlock = json.data.find((d) => d.edition.identifier === 'quran-uthmani') ?? json.data[0];
   const translitBlock = json.data.find((d) => d.edition.identifier === 'en.transliteration');
   const englishBlock = json.data.find((d) => d.edition.identifier === 'en.sahih');
-  const audioBlock = json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[json.data.length - 1];
+  const audioBlock = usesEveryAyah
+    ? undefined
+    : json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[json.data.length - 1];
 
   const surah: SurahSummary = {
     number: arabicBlock.number,
@@ -307,7 +335,7 @@ export async function fetchSurahDetail(
     const tr = translitBlock?.ayahs[idx];
     const en = englishBlock?.ayahs[idx];
     const au = audioBlock?.ayahs[idx];
-    const fallbackUrls = buildAudioUrls(reciterId, a.number);
+    const fallbackUrls = buildAudioUrls(reciterId, a.number, surahNumber, a.numberInSurah);
 
     return {
       number: a.number,
@@ -315,9 +343,9 @@ export async function fetchSurahDetail(
       arabicText: cleanArabicText(a.text, surahNumber, a.numberInSurah),
       transliterationText: tr?.text?.trim() ?? '',
       translationText: en?.text?.trim() ?? '',
-      audioUrl: au?.audio || fallbackUrls.primary,
+      audioUrl: usesEveryAyah ? fallbackUrls.primary : au?.audio || fallbackUrls.primary,
       audioFallbacks:
-        au?.audioSecondary && au.audioSecondary.length > 0
+        !usesEveryAyah && au?.audioSecondary && au.audioSecondary.length > 0
           ? au.audioSecondary
           : fallbackUrls.fallbacks,
       juz: a.juz,
