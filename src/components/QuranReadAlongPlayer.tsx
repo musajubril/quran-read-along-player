@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   BookA,
+  BookOpenText,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Gauge,
   Headphones,
+  History,
   Keyboard,
   Languages,
   ListVideo,
@@ -16,6 +19,7 @@ import {
   RefreshCw,
   Repeat,
   RotateCcw,
+  ScrollText,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -36,14 +40,20 @@ import {
   ARABIC_FONT_OPTIONS,
   type ArabicFontId,
 } from '../data/arabicFonts';
+import {
+  getSurahRevelationOrder,
+  getSurahSeerahEra,
+} from '../data/seerahTimeline';
 import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { RepeatAfterMeBar } from './RepeatAfterMeBar';
+import { TafsirContextSheet, type TafsirSheetTab } from './TafsirContextSheet';
 import {
   FEATURED_RECITERS,
   fetchSurahDetail,
   toArabicIndicDigits,
 } from '../services/quranApi';
+import { fetchSurahAsbabAlNuzul } from '../services/tafsirApi';
 import { ALLOWED_SPEEDS } from '../storage/progressStore';
 import type { PlaybackSpeed } from '../types';
 import type {
@@ -146,6 +156,12 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
   });
   const [toast, setToast] = useState<string | null>(null);
   const [sessionHasanat, setSessionHasanat] = useState<number>(0);
+  const [asbabMap, setAsbabMap] = useState<Record<number, string>>({});
+  const [tafsirSheet, setTafsirSheet] = useState<{
+    open: boolean;
+    tab: TafsirSheetTab;
+    ayahIndex: number | null;
+  }>({ open: false, tab: 'tafsir', ayahIndex: null });
 
   const shouldPlayNextLoadRef = useRef<boolean>(autoPlayOnLoad);
   const usedFallbackRef = useRef<boolean>(false);
@@ -271,6 +287,22 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     // Intentionally excludes isPlaying so toggling play doesn't refetch Surah
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surahNumber, reciterId, playbackSessionId]);
+
+  // Background-load Al-Wahidi Asbab al-Nuzul for the active Surah so verses with stories show badges
+  useEffect(() => {
+    let cancelled = false;
+    setAsbabMap({});
+    setTafsirSheet((prev) => (prev.open ? { ...prev, open: false } : prev));
+    void fetchSurahAsbabAlNuzul(surahNumber).then((map) => {
+      if (!cancelled) setAsbabMap(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [surahNumber]);
+
+  const revelationOrder = useMemo(() => getSurahRevelationOrder(surahNumber), [surahNumber]);
+  const seerahEra = useMemo(() => getSurahSeerahEra(surahNumber), [surahNumber]);
 
   const activeAyah = detail ? detail.ayahs[activeAyahIndex] ?? null : null;
 
@@ -936,6 +968,21 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                 <span>·</span>
                 <span>{detail.surah.numberOfAyahs} Ayahs</span>
               </div>
+              <button
+                type="button"
+                className="surah-seerah-trigger"
+                onClick={() =>
+                  setTafsirSheet({ open: true, tab: 'seerah', ayahIndex: null })
+                }
+              >
+                <Compass size={13} />
+                <span>
+                  Revealed #{revelationOrder} of 114 · {seerahEra.shortLabel} ({seerahEra.yearsLabel})
+                </span>
+                <span className="surah-seerah-cta">
+                  <History size={12} /> Life of Prophet ﷺ & Story →
+                </span>
+              </button>
               {detail.hasBismillahHeader && (
                 <div className="mushaf-bismillah" dir="rtl" lang="ar">
                   بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
@@ -985,6 +1032,32 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                         {detail.surah.number}:{ayah.numberInSurah}
                       </span>
                       <div className="ayah-card-tags">
+                        {asbabMap[ayah.numberInSurah] && (
+                          <button
+                            type="button"
+                            className="ayah-asbab-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTafsirSheet({ open: true, tab: 'asbab', ayahIndex: idx });
+                            }}
+                            title="Read why this verse was revealed (Asbab al-Nuzul)"
+                          >
+                            <ScrollText size={11} />
+                            <span>Why Revealed</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ayah-tafsir-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTafsirSheet({ open: true, tab: 'tafsir', ayahIndex: idx });
+                          }}
+                          title="Read Tafsir & Seerah Context for this verse"
+                        >
+                          <BookOpenText size={11} />
+                          <span>Tafsir</span>
+                        </button>
                         {isInLoop && (
                           <span className="ayah-loop-tag">
                             <Repeat size={11} /> Loop
@@ -1265,6 +1338,44 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Verse Tafsir, Why Revealed (Asbab al-Nuzul) & Life of the Prophet ﷺ Sheet */}
+      {detail && (
+        <TafsirContextSheet
+          open={tafsirSheet.open}
+          initialTab={tafsirSheet.tab}
+          surahNumber={detail.surah.number}
+          surahEnglishName={detail.surah.englishName}
+          surahArabicName={detail.surah.name}
+          ayah={
+            tafsirSheet.ayahIndex !== null
+              ? detail.ayahs[tafsirSheet.ayahIndex] ?? null
+              : null
+          }
+          asbabMap={asbabMap}
+          hasPrevAyah={tafsirSheet.ayahIndex !== null && tafsirSheet.ayahIndex > 0}
+          hasNextAyah={
+            tafsirSheet.ayahIndex !== null &&
+            tafsirSheet.ayahIndex < detail.ayahs.length - 1
+          }
+          onPrevAyah={() =>
+            setTafsirSheet((prev) => ({
+              ...prev,
+              ayahIndex: prev.ayahIndex !== null ? Math.max(0, prev.ayahIndex - 1) : null,
+            }))
+          }
+          onNextAyah={() =>
+            setTafsirSheet((prev) => ({
+              ...prev,
+              ayahIndex:
+                prev.ayahIndex !== null
+                  ? Math.min(detail.ayahs.length - 1, prev.ayahIndex + 1)
+                  : null,
+            }))
+          }
+          onClose={() => setTafsirSheet((prev) => ({ ...prev, open: false }))}
+        />
+      )}
     </section>
   );
 };

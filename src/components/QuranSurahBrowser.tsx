@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  BookOpen,
   CheckCircle2,
   Circle,
   Headphones,
+  History,
   Play,
   RefreshCw,
   Search,
@@ -17,6 +19,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  getSurahRevelationOrder,
+  getSurahSeerahEra,
+  SEERAH_ERAS,
+  type SeerahEraId,
+} from '../data/seerahTimeline';
 import { FEATURED_RECITERS } from '../services/quranApi';
 import type { SurahProgressMap, SurahSummary } from '../types/quran';
 
@@ -51,16 +59,21 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'meccan' | 'medinan' | 'completed'>('all');
+  const [orderMode, setOrderMode] = useState<'mushaf' | 'seerah'>('mushaf');
+  const [seerahEraFilter, setSeerahEraFilter] = useState<'all' | SeerahEraId>('all');
 
   const completedSet = useMemo(() => new Set(completedSurahs), [completedSurahs]);
 
   const filteredSurahs = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return surahs.filter((s) => {
+    const list = surahs.filter((s) => {
       const isDone = completedSet.has(s.number);
       if (filter === 'completed' && !isDone) return false;
       if (filter === 'meccan' && s.revelationType.toLowerCase() !== 'meccan') return false;
       if (filter === 'medinan' && s.revelationType.toLowerCase() !== 'medinan') return false;
+      if (orderMode === 'seerah' && seerahEraFilter !== 'all') {
+        if (getSurahSeerahEra(s.number).id !== seerahEraFilter) return false;
+      }
       if (!q) return true;
       return (
         String(s.number).includes(q) ||
@@ -70,7 +83,22 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
         s.name.includes(query.trim())
       );
     });
-  }, [surahs, query, filter, completedSet]);
+
+    if (orderMode === 'seerah') {
+      return [...list].sort(
+        (a, b) => getSurahRevelationOrder(a.number) - getSurahRevelationOrder(b.number)
+      );
+    }
+    return list;
+  }, [surahs, query, filter, orderMode, seerahEraFilter, completedSet]);
+
+  const activeEraInfo = useMemo(
+    () =>
+      seerahEraFilter === 'all'
+        ? null
+        : SEERAH_ERAS.find((e) => e.id === seerahEraFilter) ?? null,
+    [seerahEraFilter]
+  );
 
   const completedCount = surahs.filter((s) => completedSet.has(s.number)).length;
   const overallPercent =
@@ -136,6 +164,30 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
             />
           </div>
 
+          <div className="filter-tabs" role="tablist" aria-label="Surah ordering">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={orderMode === 'mushaf'}
+              className={`filter-tab ${orderMode === 'mushaf' ? 'filter-tab-active' : ''}`}
+              onClick={() => {
+                setOrderMode('mushaf');
+                setSeerahEraFilter('all');
+              }}
+            >
+              <BookOpen size={13} /> Mushaf (1–114)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={orderMode === 'seerah'}
+              className={`filter-tab ${orderMode === 'seerah' ? 'filter-tab-active' : ''}`}
+              onClick={() => setOrderMode('seerah')}
+            >
+              <History size={13} /> Seerah Order
+            </button>
+          </div>
+
           <div className="filter-tabs" role="tablist">
             {(
               [
@@ -181,6 +233,54 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
         </div>
       </div>
 
+      {/* Chronological Seerah Era Explorer Bar */}
+      {orderMode === 'seerah' && (
+        <div className="seerah-browser-bar">
+          <div className="seerah-era-chips" role="tablist" aria-label="Filter by Seerah era">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={seerahEraFilter === 'all'}
+              className={`seerah-filter-chip ${
+                seerahEraFilter === 'all' ? 'seerah-filter-chip-active' : ''
+              }`}
+              onClick={() => setSeerahEraFilter('all')}
+            >
+              All 23 Years (1–114)
+            </button>
+            {SEERAH_ERAS.map((era) => (
+              <button
+                key={era.id}
+                type="button"
+                role="tab"
+                aria-selected={seerahEraFilter === era.id}
+                className={`seerah-filter-chip ${
+                  seerahEraFilter === era.id ? 'seerah-filter-chip-active' : ''
+                }`}
+                onClick={() => setSeerahEraFilter(era.id)}
+              >
+                {era.shortLabel} ({era.orderRange[0]}–{era.orderRange[1]})
+              </button>
+            ))}
+          </div>
+          <p className="seerah-browser-note">
+            {activeEraInfo ? (
+              <>
+                <strong>
+                  {activeEraInfo.label} ({activeEraInfo.yearsLabel}):
+                </strong>{' '}
+                {activeEraInfo.summary}
+              </>
+            ) : (
+              <>
+                <strong>Chronological Revelation Order:</strong> Explore Surahs from #1 Al-Alaq
+                (Cave Hira) to #114 An-Nasr (Farewell Era) alongside the life of the Prophet ﷺ.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="checking-card">
           <div className="spinner" />
@@ -213,6 +313,9 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
                 ? Math.min(100, Math.round((sp.ayahNumberInSurah / sp.totalAyahs) * 100))
                 : 0;
 
+            const revOrder = getSurahRevelationOrder(surah.number);
+            const era = getSurahSeerahEra(surah.number);
+
             return (
               <article
                 key={surah.number}
@@ -227,12 +330,19 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
                     onClick={() => onSelectSurah(surah)}
                   >
                     <span className="surah-index-badge">
-                      {String(surah.number).padStart(3, '0')}
+                      {orderMode === 'seerah'
+                        ? `#${revOrder}`
+                        : String(surah.number).padStart(3, '0')}
                     </span>
 
                     <div className="surah-card-meta">
                       <div className="surah-card-title-row">
                         <h3 className="surah-card-title">{surah.englishName}</h3>
+                        {orderMode === 'seerah' && (
+                          <span className="seerah-order-tag">
+                            Surah {surah.number} · {era.shortLabel}
+                          </span>
+                        )}
                         {isBookmarked && <span className="pill-bookmark">Last Read</span>}
                       </div>
                       <p className="surah-card-sub">

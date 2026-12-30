@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   BookA,
+  BookOpenText,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Gauge,
   Headphones,
+  History,
   Languages,
   Mic,
   Moon,
@@ -14,6 +17,7 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -36,15 +40,21 @@ import {
   NIGHT_SUNNAH_ITEMS,
   type NightSunnahId,
 } from '../data/nightSunnah';
+import {
+  getSurahRevelationOrder,
+  getSurahSeerahEra,
+} from '../data/seerahTimeline';
 import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { NightSunnahCelebrationModal } from './NightSunnahCelebrationModal';
 import { RepeatAfterMeBar } from './RepeatAfterMeBar';
+import { TafsirContextSheet, type TafsirSheetTab } from './TafsirContextSheet';
 import {
   FEATURED_RECITERS,
   fetchSurahDetail,
   toArabicIndicDigits,
 } from '../services/quranApi';
+import { fetchSurahAsbabAlNuzul } from '../services/tafsirApi';
 import { ALLOWED_SPEEDS } from '../storage/progressStore';
 import type { PlaybackSpeed } from '../types';
 import type { QuranAyah, QuranReadingProgress } from '../types/quran';
@@ -120,6 +130,12 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
     completedCount: number;
     totalRequired: number;
   } | null>(null);
+  const [asbabMap, setAsbabMap] = useState<Record<number, string>>({});
+  const [tafsirSheet, setTafsirSheet] = useState<{
+    open: boolean;
+    tab: TafsirSheetTab;
+    ayahIndex: number | null;
+  }>({ open: false, tab: 'tafsir', ayahIndex: null });
 
   const shouldAutoPlayRef = useRef(false);
   const usedFallbackRef = useRef(false);
@@ -193,6 +209,28 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
       cancelled = true;
     };
   }, [activeItem, reciterId]);
+
+  // Background-load Asbab al-Nuzul for the current Night Sunnah Surah
+  useEffect(() => {
+    let cancelled = false;
+    setAsbabMap({});
+    setTafsirSheet((prev) => (prev.open ? { ...prev, open: false } : prev));
+    void fetchSurahAsbabAlNuzul(activeItem.surahNumber).then((map) => {
+      if (!cancelled) setAsbabMap(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeItem.surahNumber]);
+
+  const revelationOrder = useMemo(
+    () => getSurahRevelationOrder(activeItem.surahNumber),
+    [activeItem.surahNumber]
+  );
+  const seerahEra = useMemo(
+    () => getSurahSeerahEra(activeItem.surahNumber),
+    [activeItem.surahNumber]
+  );
 
   const activeAyah = ayahs[activeAyahIndex] ?? null;
   const currentRepeatsDone = repeatsById[activeItem.id] ?? 0;
@@ -635,6 +673,21 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                 <span>·</span>
                 <span>{activeItem.referenceLabel}</span>
               </div>
+              <button
+                type="button"
+                className="surah-seerah-trigger"
+                onClick={() =>
+                  setTafsirSheet({ open: true, tab: 'seerah', ayahIndex: null })
+                }
+              >
+                <Compass size={13} />
+                <span>
+                  Revealed #{revelationOrder} of 114 · {seerahEra.shortLabel}
+                </span>
+                <span className="surah-seerah-cta">
+                  <History size={12} /> Life of Prophet ﷺ →
+                </span>
+              </button>
               <p className="night-banner-virtue">{activeItem.virtueNote}</p>
             </header>
 
@@ -669,21 +722,47 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                       <span className="ayah-key-badge">
                         {activeItem.surahNumber}:{ayah.numberInSurah}
                       </span>
-                      {isActive && (
-                        <span
-                          className={
-                            repeatAfterMe.phase === 'your-turn' ? 'pill-your-turn' : 'pill-playing'
-                          }
+                      <div className="ayah-card-tags">
+                        {asbabMap[ayah.numberInSurah] && (
+                          <button
+                            type="button"
+                            className="ayah-asbab-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTafsirSheet({ open: true, tab: 'asbab', ayahIndex: idx });
+                            }}
+                          >
+                            <ScrollText size={11} />
+                            <span>Why Revealed</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="ayah-tafsir-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setTafsirSheet({ open: true, tab: 'tafsir', ayahIndex: idx });
+                          }}
                         >
-                          {repeatAfterMe.phase === 'your-turn'
-                            ? `Your Turn (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
-                            : isPlaying
-                              ? repeatAfterMe.enabled
-                                ? `Listen (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
-                                : 'Reciting'
-                              : 'Current'}
-                        </span>
-                      )}
+                          <BookOpenText size={11} />
+                          <span>Tafsir</span>
+                        </button>
+                        {isActive && (
+                          <span
+                            className={
+                              repeatAfterMe.phase === 'your-turn' ? 'pill-your-turn' : 'pill-playing'
+                            }
+                          >
+                            {repeatAfterMe.phase === 'your-turn'
+                              ? `Your Turn (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                              : isPlaying
+                                ? repeatAfterMe.enabled
+                                  ? `Listen (${repeatAfterMe.currentRep}/${repeatAfterMe.repeatsPerAyah})`
+                                  : 'Reciting'
+                                : 'Current'}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <p className="ayah-arabic" dir="rtl" lang="ar">
@@ -903,6 +982,33 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
           onBackDashboard();
         }}
         onStay={() => setCelebration(null)}
+      />
+
+      {/* Tafsir, Why Revealed & Seerah Context Sheet */}
+      <TafsirContextSheet
+        open={tafsirSheet.open}
+        initialTab={tafsirSheet.tab}
+        surahNumber={activeItem.surahNumber}
+        surahEnglishName={activeItem.title}
+        surahArabicName={activeItem.arabicTitle}
+        ayah={tafsirSheet.ayahIndex !== null ? ayahs[tafsirSheet.ayahIndex] ?? null : null}
+        asbabMap={asbabMap}
+        hasPrevAyah={tafsirSheet.ayahIndex !== null && tafsirSheet.ayahIndex > 0}
+        hasNextAyah={tafsirSheet.ayahIndex !== null && tafsirSheet.ayahIndex < ayahs.length - 1}
+        onPrevAyah={() =>
+          setTafsirSheet((prev) => ({
+            ...prev,
+            ayahIndex: prev.ayahIndex !== null ? Math.max(0, prev.ayahIndex - 1) : null,
+          }))
+        }
+        onNextAyah={() =>
+          setTafsirSheet((prev) => ({
+            ...prev,
+            ayahIndex:
+              prev.ayahIndex !== null ? Math.min(ayahs.length - 1, prev.ayahIndex + 1) : null,
+          }))
+        }
+        onClose={() => setTafsirSheet((prev) => ({ ...prev, open: false }))}
       />
     </section>
   );

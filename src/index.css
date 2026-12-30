@@ -5199,3 +5199,670 @@ select {
     }
   }
 }
+
+/* ==========================================================================
+   Tafsir, Asbab al-Nuzul (Why Revealed) & Life of the Prophet ﷺ (Seerah)
+   ========================================================================== */
+
+.surah-seerah-trigger {
+  margin: 12px auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(194, 143, 58, 0.42);
+  background: var(--gold-100);
+  color: var(--gold-600);
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.surah-seerah-trigger:hover {
+  background: #f5e5c2;
+  transform: translateY(-1px);
+}
+
+.surah-seerah-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--teal-900);
+  padding-left: 6px;
+  border-left: 1px solid rgba(166, 118, 40, 0.35);
+}
+
+.ayah-tafsir-btn,
+.ayah-asbab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.ayah-tafsir-btn {
+  border: 1px solid var(--border-medium);
+  background: var(--bg-subtle);
+  color: var(--teal-900);
+}
+
+.ayah-tafsir-btn:hover {
+  background: var(--teal-100);
+  border-color: var(--teal-700);
+}
+
+.ayah-asbab-btn {
+  border: 1px solid rgba(194, 143, 58, 0.5);
+  background: var(--gold-100);
+  color: var(--gold-600);
+}
+
+.ayah-asbab-btn:hover {
+  background: #f5e5c2;
+}
+
+/* Seerah Chronological Explorer inside Surah Browser */
+.seerah-browser-bar {
+  background: linear-gradient(135deg, #fffdf9 0%, #f9f2e3 100%);
+  border: 1px solid rgba(194, 143, 58, 0.35);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seerah-era-chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.seerah-filter-chip {
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--teal-900);
+  font-size: 0.77rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.seerah-filter-chip-active {
+  background: var(--teal-800);
+  border-color: var(--teal-800);
+  color: #fff;
+}
+
+.seerah-browser-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.seerah-order-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* 3-Tab Tafsir & Seerah Study Sheet (Desktop Side Drawer -> Mobile Bottom Sheet) */
+.tafsir-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(12, 24, 25, 0.56);
+  backdrop-filter: blur(5px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+}
+
+.tafsir-sheet {
+  width: min(560px, 100vw);
+  height: 100%;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-light);
+  box-shadow: -12px 0 38px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: tafsir-slide-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+@keyframes tafsir-slide-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.tafsir-sheet-header {
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border-light);
+  background: var(--bg-surface-warm);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tafsir-header-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tafsir-header-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.seerah-era-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--gold-600);
+  background: var(--gold-100);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.tafsir-sheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--teal-900);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tafsir-title-arabic {
+  font-family: var(--font-arabic);
+  font-size: 1.15rem;
+  color: var(--teal-800);
+}
+
+.tafsir-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tafsir-ayah-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 2px;
+}
+
+.tafsir-ayah-preview {
+  padding: 12px 18px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-light);
+  max-height: 155px;
+  overflow-y: auto;
+}
+
+.tafsir-ayah-arabic {
+  margin: 0;
+  font-family: var(--font-arabic);
+  font-size: 1.42rem;
+  line-height: 2;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.tafsir-ayah-translation {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.tafsir-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 4px;
+  padding: 8px 14px;
+  background: var(--bg-surface-warm);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.tafsir-tab {
+  position: relative;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tafsir-tab:hover {
+  background: var(--bg-subtle);
+  color: var(--teal-900);
+}
+
+.tafsir-tab-active {
+  background: var(--teal-800);
+  color: #fff;
+}
+
+.tafsir-tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--gold-500);
+}
+
+.tafsir-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 28px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tafsir-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tafsir-edition-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+}
+
+.tafsir-edition-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tafsir-attribution {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.tafsir-loading {
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.tafsir-article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 0.94rem;
+  line-height: 1.78;
+  color: var(--text-primary);
+}
+
+.tafsir-article p {
+  margin: 0;
+}
+
+.tafsir-article-arabic {
+  font-family: var(--font-arabic);
+  font-size: 1.32rem;
+  line-height: 2.1;
+}
+
+.tafsir-source-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--gold-100);
+  border: 1px solid rgba(194, 143, 58, 0.35);
+  color: var(--gold-600);
+  font-size: 0.82rem;
+}
+
+.tafsir-source-banner p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.tafsir-honest-note,
+.tafsir-empty-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.tafsir-honest-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tafsir-honest-note-body h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--teal-900);
+}
+
+.tafsir-honest-note-body p {
+  margin: 0;
+}
+
+.tafsir-honest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Visual 23-Year Seerah Timeline Card */
+.seerah-timeline-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fffdf9 0%, #f5efe0 100%);
+  border: 1px solid rgba(194, 143, 58, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.seerah-timeline-eyebrow {
+  display: block;
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold-600);
+}
+
+.seerah-era-heading {
+  margin: 3px 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  color: var(--teal-900);
+}
+
+.seerah-era-sub {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.seerah-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px 0 4px;
+}
+
+.seerah-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  opacity: 0.45;
+}
+
+.seerah-step-active {
+  opacity: 1;
+}
+
+.seerah-step-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--border-medium);
+}
+
+.seerah-step-active .seerah-step-dot {
+  background: var(--gold-500);
+  box-shadow: 0 0 0 4px rgba(194, 143, 58, 0.25);
+}
+
+.seerah-step-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--teal-900);
+}
+
+.seerah-era-summary {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.62;
+  color: var(--text-primary);
+}
+
+.seerah-events-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.seerah-events-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.seerah-events-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.seerah-event-chip {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  color: var(--teal-900);
+}
+
+.surah-ctx-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.surah-ctx-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.surah-ctx-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  color: var(--teal-900);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.surah-ctx-para {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.72;
+  color: var(--text-primary);
+}
+
+.tafsir-source-footnote {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* Dark Theme Overrides for Tafsir & Seerah */
+:root[data-theme='dark'] .surah-seerah-trigger,
+:root[data-theme='dark'] .ayah-asbab-btn,
+:root[data-theme='dark'] .seerah-era-pill,
+:root[data-theme='dark'] .seerah-order-tag {
+  background: #2b2314;
+  border-color: rgba(245, 200, 76, 0.38);
+  color: #f5c84c;
+}
+
+:root[data-theme='dark'] .surah-seerah-cta {
+  color: #eef4f2;
+  border-left-color: rgba(245, 200, 76, 0.3);
+}
+
+:root[data-theme='dark'] .ayah-tafsir-btn {
+  background: #17282b;
+  border-color: #274044;
+  color: #d7eae6;
+}
+
+:root[data-theme='dark'] .seerah-browser-bar,
+:root[data-theme='dark'] .seerah-timeline-card {
+  background: linear-gradient(135deg, #132123 0%, #1d1e17 100%);
+  border-color: rgba(245, 200, 76, 0.32);
+}
+
+:root[data-theme='dark'] .seerah-filter-chip,
+:root[data-theme='dark'] .seerah-event-chip {
+  background: #142426;
+  border-color: #253d40;
+  color: #e4efec;
+}
+
+:root[data-theme='dark'] .seerah-filter-chip-active {
+  background: var(--teal-700);
+  border-color: var(--emerald-500);
+  color: #fff;
+}
+
+:root[data-theme='dark'] .tafsir-sheet {
+  background: #0f1b1d;
+  border-left-color: #1f3336;
+}
+
+:root[data-theme='dark'] .tafsir-sheet-header,
+:root[data-theme='dark'] .tafsir-tabs {
+  background: #132225;
+}
+
+:root[data-theme='dark'] .tafsir-sheet-title,
+:root[data-theme='dark'] .seerah-era-heading,
+:root[data-theme='dark'] .surah-ctx-heading,
+:root[data-theme='dark'] .tafsir-honest-note-body h3,
+:root[data-theme='dark'] .seerah-step-label {
+  color: #f0f5f3;
+}
+
+:root[data-theme='dark'] .tafsir-source-banner {
+  background: #282113;
+  border-color: rgba(245, 200, 76, 0.35);
+  color: #f5c84c;
+}
+
+/* Mobile Bottom Sheet Presentation for TafsirContextSheet */
+@media (max-width: 768px) {
+  .tafsir-backdrop {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .tafsir-sheet {
+    width: 100%;
+    height: 88dvh;
+    border-left: none;
+    border-top: 1px solid var(--border-medium);
+    border-radius: 24px 24px 0 0;
+    animation: mobile-sheet-up 250ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  .tafsir-sheet::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-medium);
+    margin: 10px auto 0;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  .tafsir-sheet-body {
+    padding: 14px 14px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  .seerah-era-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seerah-era-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .seerah-filter-chip {
+    flex-shrink: 0;
+  }
+}
