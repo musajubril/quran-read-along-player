@@ -9,7 +9,6 @@ import {
   ChevronRight,
   Compass,
   Gauge,
-  Headphones,
   History,
   Languages,
   Mic,
@@ -41,7 +40,6 @@ import type { SunnahRoutineSpec } from '../data/sunnahRoutines';
 import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
-  FEATURED_RECITERS,
   fetchSurahDetail,
   toArabicIndicDigits,
 } from '../services/quranApi';
@@ -52,6 +50,7 @@ import type { QuranAyah, QuranReadingProgress } from '../types/quran';
 import { formatTime } from '../utils/format';
 import { countArabicLetters, formatHasanat, HASANAT_PER_LETTER } from '../utils/hasanat';
 import { NightSunnahCelebrationModal } from './NightSunnahCelebrationModal';
+import { ReciterCombobox } from './ReciterCombobox';
 import { RepeatAfterMeBar } from './RepeatAfterMeBar';
 import { TafsirContextSheet, type TafsirSheetTab } from './TafsirContextSheet';
 
@@ -974,25 +973,17 @@ export const SunnahRoutineReader: React.FC<SunnahRoutineReaderProps> = ({
           </div>
 
           <div className="controls-group controls-study">
-            <Select value={reciterId} onValueChange={onReciterChange}>
-              <SelectTrigger
-                size="sm"
-                className="w-[185px] bg-secondary border-border text-foreground font-semibold"
-                aria-label="Switch Reciter"
-              >
-                <span className="flex items-center gap-1.5 truncate">
-                  <Headphones size={13} className="shrink-0 text-muted-foreground" />
-                  <SelectValue placeholder="Reciter" />
-                </span>
-              </SelectTrigger>
-              <SelectContent side="top" align="start">
-                {FEATURED_RECITERS.map((r) => (
-                  <SelectItem key={r.identifier} value={r.identifier}>
-                    {r.englishName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ReciterCombobox
+              value={reciterId}
+              onValueChange={onReciterChange}
+              size="sm"
+              preferredSide="top"
+              align="start"
+              showHeadphonesIcon
+              className="w-[185px] bg-secondary border-border text-foreground font-semibold"
+              ariaLabel="Switch Reciter"
+              placeholder="Reciter"
+            />
 
             <div className="segmented-control" role="group" aria-label="Playback speed">
               <span className="control-prefix-icon">

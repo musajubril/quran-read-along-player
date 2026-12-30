@@ -13,20 +13,13 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   getSurahRevelationOrder,
   getSurahSeerahEra,
   SEERAH_ERAS,
   type SeerahEraId,
 } from '../data/seerahTimeline';
-import { FEATURED_RECITERS } from '../services/quranApi';
 import type { SurahProgressMap, SurahSummary } from '../types/quran';
+import { ReciterCombobox } from './ReciterCombobox';
 
 interface QuranSurahBrowserProps {
   surahs: SurahSummary[];
@@ -119,26 +112,16 @@ export const QuranSurahBrowser: React.FC<QuranSurahBrowserProps> = ({
         </div>
 
         <div className="reciter-select-wrap">
-          <Select value={selectedReciterId} onValueChange={onSelectReciter}>
-            <SelectTrigger
-              className="h-10 w-full bg-background border-input text-foreground font-semibold"
-              aria-label="Choose Quran Reciter"
-            >
-              <SelectValue placeholder="Select a reciter" />
-            </SelectTrigger>
-            <SelectContent align="end">
-              {FEATURED_RECITERS.map((r) => (
-                <SelectItem key={r.identifier} value={r.identifier}>
-                  <span className="flex items-center justify-between gap-3">
-                    <span>{r.englishName}</span>
-                    <span className="text-xs text-muted-foreground" dir="rtl" lang="ar">
-                      {r.arabicName}
-                    </span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ReciterCombobox
+            value={selectedReciterId}
+            onValueChange={onSelectReciter}
+            preferredSide="bottom"
+            align="end"
+            showArabicInTrigger
+            className="h-10 w-full bg-background border-input text-foreground font-semibold"
+            ariaLabel="Choose Quran Reciter"
+            placeholder="Search or select a reciter"
+          />
         </div>
       </div>
 

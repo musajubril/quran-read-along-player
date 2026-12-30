@@ -53,6 +53,7 @@ import {
   type ReelAyahSegment,
   type ReelRenderOptions,
 } from '../utils/reelRenderer';
+import { ReciterCombobox } from './ReciterCombobox';
 
 interface ReelStudioProps {
   surahs: SurahSummary[];
@@ -748,18 +749,16 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
           {/* 2. Reciter Selector */}
           <div className="reel-field-group">
             <h2 className="reel-group-title">2. Reciter Voice</h2>
-            <Select value={reciterId} onValueChange={setReciterId}>
-              <SelectTrigger className="w-full" aria-label="Select Reciter for clip">
-                <SelectValue placeholder="Choose Reciter" />
-              </SelectTrigger>
-              <SelectContent>
-                {FEATURED_RECITERS.map((r) => (
-                  <SelectItem key={r.identifier} value={r.identifier}>
-                    {r.englishName} — {r.arabicName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ReciterCombobox
+              value={reciterId}
+              onValueChange={setReciterId}
+              preferredSide="bottom"
+              align="start"
+              showArabicInTrigger
+              className="w-full"
+              ariaLabel="Select Reciter for clip"
+              placeholder="Search or choose reciter"
+            />
           </div>
 
           {/* 3. Background Art */}

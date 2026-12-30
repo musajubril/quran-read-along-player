@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Compass,
   Gauge,
-  Headphones,
   History,
   Keyboard,
   Languages,
@@ -46,10 +45,10 @@ import {
 } from '../data/seerahTimeline';
 import { useRepeatAfterMe } from '../hooks/useRepeatAfterMe';
 import { useWakeLock } from '../hooks/useWakeLock';
+import { ReciterCombobox } from './ReciterCombobox';
 import { RepeatAfterMeBar } from './RepeatAfterMeBar';
 import { TafsirContextSheet, type TafsirSheetTab } from './TafsirContextSheet';
 import {
-  FEATURED_RECITERS,
   fetchSurahDetail,
   toArabicIndicDigits,
 } from '../services/quranApi';
@@ -1220,31 +1219,20 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           {/* Reciter + Speed + A-B Ayah Loop */}
           <div className="controls-group controls-study">
             <div className="flex items-center gap-1.5" title="Switch Reciter">
-              <Select
+              <ReciterCombobox
                 value={reciterId}
                 onValueChange={(value) => {
                   onReciterChange(value);
                   showToast('Switched reciter');
                 }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-[190px] bg-secondary border-border text-foreground font-semibold"
-                  aria-label="Switch Reciter"
-                >
-                  <span className="flex items-center gap-1.5 truncate">
-                    <Headphones size={13} className="shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Reciter" />
-                  </span>
-                </SelectTrigger>
-                <SelectContent side="top" align="start">
-                  {FEATURED_RECITERS.map((r) => (
-                    <SelectItem key={r.identifier} value={r.identifier}>
-                      {r.englishName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                size="sm"
+                preferredSide="top"
+                align="start"
+                showHeadphonesIcon
+                className="w-[190px] bg-secondary border-border text-foreground font-semibold"
+                ariaLabel="Switch Reciter"
+                placeholder="Reciter"
+              />
             </div>
 
             <div className="segmented-control" role="group" aria-label="Playback speed">
