@@ -905,7 +905,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         <div className="player-topbar-left">
           <button
             type="button"
-            className="btn-ghost btn-sm"
+            className="btn-ghost btn-sm player-back-btn"
             onClick={handleBackFromFullReader}
           >
             <ChevronLeft size={16} />
@@ -913,28 +913,37 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
           </button>
 
           {detail && (
-            <div className="player-title-group">
-              <div className="player-surah-meta">
-                <span className="surah-badge">
-                  Surah {String(detail.surah.number).padStart(3, '0')}
-                </span>
-                <span className="track-counter">
-                  Ayah {activeAyahIndex + 1} / {detail.surah.numberOfAyahs} ({surahProgressPercent}
-                  %)
-                </span>
-                {isCompleted && (
-                  <span className="completed-pill">
-                    <CheckCircle2 size={13} /> Completed
+            <>
+              <div className="player-title-group">
+                <div className="player-title-line">
+                  <h2 className="player-surah-title">
+                    {detail.surah.englishName}
+                    <span className="player-surah-meaning">
+                      {' '}
+                      — {detail.surah.englishNameTranslation}
+                    </span>
+                  </h2>
+                  <span className="surah-badge">
+                    Surah {detail.surah.number}
                   </span>
-                )}
+                  {isCompleted && (
+                    <span className="completed-pill">
+                      <CheckCircle2 size={12} /> Completed
+                    </span>
+                  )}
+                </div>
+                <div className="player-surah-meta">
+                  <span className="track-counter">
+                    Ayah {activeAyahIndex + 1} of {detail.surah.numberOfAyahs} ·{' '}
+                    {surahProgressPercent}%
+                  </span>
+                </div>
               </div>
-              <h2 className="player-surah-title">
-                {detail.surah.englishName}{' '}
-                <span className="player-surah-meaning">
-                  — {detail.surah.englishNameTranslation}
-                </span>
-              </h2>
-            </div>
+
+              <span className="player-surah-arabic-badge" dir="rtl" lang="ar">
+                {detail.surah.name}
+              </span>
+            </>
           )}
         </div>
 

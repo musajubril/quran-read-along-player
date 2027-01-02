@@ -4743,15 +4743,49 @@ select {
 
   .player-topbar-left {
     width: 100%;
-    gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .player-back-btn {
+    padding: 6px 8px 6px 4px;
+    flex-shrink: 0;
+  }
+
+  .player-title-group {
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .player-title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   .player-surah-title {
-    font-size: 1rem;
+    font-size: 1.02rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .player-surah-meaning {
     display: none;
+  }
+
+  .player-surah-arabic-badge {
+    flex-shrink: 0;
+    font-family: var(--font-arabic);
+    font-size: 1.05rem;
+    color: var(--teal-700);
+    line-height: 1.3;
+    padding-left: 6px;
   }
 
   .player-topbar-right {
@@ -6992,6 +7026,27 @@ select {
   .tasbih-tap-circle {
     width: 136px;
     height: 136px;
+  }
+}
+
+.player-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.player-surah-arabic-badge {
+  font-family: var(--font-arabic);
+  font-size: 1.15rem;
+  color: var(--teal-700);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+@media (min-width: 769px) {
+  .player-surah-arabic-badge {
+    display: none;
   }
 }
 

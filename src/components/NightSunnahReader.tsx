@@ -504,11 +504,14 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
           </button>
 
           <div className="player-title-group">
+            <div className="player-title-line">
+              <h2 className="player-surah-title">{activeItem.title}</h2>
+              <span className="surah-badge">{activeItem.referenceLabel}</span>
+            </div>
             <div className="player-surah-meta">
               <span className="night-mode-pill">
                 <Moon size={12} /> Night Sunnah {activeItemIndex + 1}/{NIGHT_SUNNAH_ITEMS.length}
               </span>
-              <span className="surah-badge">{activeItem.referenceLabel}</span>
               {activeItem.recommendedRepeats > 1 && (
                 <span className="night-repeat-pill">
                   Pass {Math.min(activeItem.recommendedRepeats, currentRepeatsDone + (isItemDone ? 0 : 1))}/
@@ -521,7 +524,6 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="player-surah-title">{activeItem.title}</h2>
           </div>
         </div>
 

@@ -267,13 +267,15 @@ export const AdhkarDeckReader: React.FC<AdhkarDeckReaderProps> = ({
           </button>
 
           <div className="player-title-group">
-            <div className="player-surah-meta">
+            <div className="player-title-line">
+              <h2 className="player-surah-title">{title}</h2>
               <span className="surah-badge">{badgeLabel}</span>
+            </div>
+            <div className="player-surah-meta">
               <span className="track-counter">
-                Step {activeIdx + 1} / {steps.length} · {completedStepsCount}/{steps.length} done
+                Step {activeIdx + 1} of {steps.length} · {completedStepsCount}/{steps.length} done
               </span>
             </div>
-            <h2 className="player-surah-title">{title}</h2>
           </div>
         </div>
 

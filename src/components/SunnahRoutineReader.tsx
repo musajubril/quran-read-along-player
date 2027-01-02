@@ -539,12 +539,15 @@ export const SunnahRoutineReader: React.FC<SunnahRoutineReaderProps> = ({
           </button>
 
           <div className="player-title-group">
+            <div className="player-title-line">
+              <h2 className="player-surah-title">{activeItem.title}</h2>
+              <span className="surah-badge">{activeItem.referenceLabel}</span>
+            </div>
             <div className="player-surah-meta">
               <span className="routine-mode-pill">
                 <Calendar size={12} /> {modeBadgeLabel}
                 {items.length > 1 ? ` ${activeItemIndex + 1}/${items.length}` : ''}
               </span>
-              <span className="surah-badge">{activeItem.referenceLabel}</span>
               {activeItem.recommendedRepeats > 1 && (
                 <span className="night-repeat-pill">
                   Pass{' '}
@@ -561,7 +564,6 @@ export const SunnahRoutineReader: React.FC<SunnahRoutineReaderProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="player-surah-title">{activeItem.title}</h2>
           </div>
         </div>
 
