@@ -37,6 +37,10 @@ const EVERYAYAH_RECITERS: Record<string, string> = {
   'ar.warshyassinaljazaery': 'warsh/warsh_yassin_al_jazaery_64kbps',
 };
 
+const MP3QURAN_RECITERS: Record<string, string> = {
+  'ar.okashakameny': 'https://cdn.mp3quran.net/audio/okasha-kameny/r2/',
+};
+
 /**
  * Mirrors Vercel's /api/audio-proxy serverless function during local `vite dev`.
  */
@@ -49,16 +53,45 @@ function localAudioProxyPlugin(): Plugin {
         const parsed = new URL(req.url, 'http://localhost');
         const reciter = (parsed.searchParams.get('reciter') ?? '').trim();
         const ayahNum = Number(parsed.searchParams.get('ayah'));
+        const surahNum = Number(parsed.searchParams.get('surah'));
         const code = (parsed.searchParams.get('code') ?? '').trim();
 
-        if (
-          !/^[a-z0-9._-]{2,40}$/i.test(reciter) ||
-          !Number.isInteger(ayahNum) ||
-          ayahNum < 1 ||
-          ayahNum > 6236
-        ) {
+        if (!/^[a-z0-9._-]{2,40}$/i.test(reciter)) {
           res.statusCode = 400;
-          res.end('Invalid reciter or ayah');
+          res.end('Invalid reciter');
+          return;
+        }
+
+        const mp3QuranBase = MP3QURAN_RECITERS[reciter];
+        if (mp3QuranBase) {
+          if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+            res.statusCode = 400;
+            res.end('Invalid surah');
+            return;
+          }
+          const sss = String(surahNum).padStart(3, '0');
+          try {
+            const upstream = await fetch(`${mp3QuranBase}${sss}.mp3`);
+            if (upstream.ok) {
+              const buf = Buffer.from(await upstream.arrayBuffer());
+              res.setHeader('Content-Type', 'audio/mpeg');
+              res.setHeader('Access-Control-Allow-Origin', '*');
+              res.setHeader('Cache-Control', 'public, max-age=86400');
+              res.statusCode = 200;
+              res.end(buf);
+              return;
+            }
+          } catch {
+            // Fall through to 502
+          }
+          res.statusCode = 502;
+          res.end('Upstream audio fetch failed');
+          return;
+        }
+
+        if (!Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 6236) {
+          res.statusCode = 400;
+          res.end('Invalid ayah');
           return;
         }
 

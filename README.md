@@ -1,21 +1,21 @@
 # Quran Read-Along Player
 
 > **Live App:** [https://quran-read-along-player.vercel.app](https://quran-read-along-player.vercel.app)  
-> **Tech Stack:** React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn/ui (Radix Select & Input) · Supabase (Auth + Postgres RLS) · `adhan` (Offline Global Prayer Times) · Web Push (VAPID) · WebCodecs + `mp4-muxer` + `mediabunny` WASM AAC · AlQuran.cloud & EveryAyah Audio · jsDelivr Tafsir API · QuranCDN · Screen Wake Lock API · PWA
+> **Tech Stack:** React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn/ui (Radix Select & Input) · Supabase (Auth + Postgres RLS) · `adhan` (Offline Global Prayer Times) · Web Push (VAPID) · WebCodecs + `mp4-muxer` + `mediabunny` WASM AAC · AlQuran.cloud, EveryAyah & MP3Quran Audio · jsDelivr Tafsir API · QuranCDN · Screen Wake Lock API · PWA
 
 A **distraction-free, mobile-first Quran read-along PWA** built for everyday Quran reading, memorization (*Hifz*), reflection (*Tadabbur*), and sharing — combining **three focused experiences** in one installable web app:
 
 1. **Dashboard, Hasanat Engine, 5 Daily Prayers & Complete Sunnah Routines:** Track daily, weekly, monthly, and all-time **Hasanat** (10 per Arabic letter recited, diacritics excluded), log all **5 Daily Fard Prayers** with a strict **1-hour or 1.5-hour On-Time Prayer Streak**, open the **Complete Post-Salat Adhkar & Tasbih Reader** right after each prayer, follow **Before-Sleep Bedtime Duas** and prayer-time-aware **Daily, Weekly Jumu'ah & Night Sunnah Routines**, sync across devices with **Supabase Auth**, set **Bedtime Duas Web Push Reminders**, and start distraction-free **Focus Lock-In** sessions.
-2. **Quran & Reciters *(All 114 Surahs · 47 Verified Reciters · Background Listening · Tafsir & Seerah)*:** Read or listen to all 114 Surahs in crisp **Uthmani Arabic script** across **5 Quranic calligraphy fonts**, keep listening seamlessly via the **Floating Background Mini-Player** (with native lock-screen & earphone **Media Session** controls) when browsing other tabs, search and switch between **47 verified verse-by-verse reciters** with instant autocomplete, practice with **Repeat After Me (*Talqin*) Mode** and **A-B Ayah Looping**, open the **Tafsir & Prophetic Context Drawer** (*Tafsir*, *Why Revealed / Asbab al-Nuzul*, and *Life of the Prophet ﷺ* Seerah timeline), and browse Surahs in Mushaf or **Chronological Revelation Order**.
-3. **Quran Reel Studio *(9:16 Social Media MP4 Clip Generator)*:** Pick any Surah passage (or curated viral presets), choose from all **47 reciters**, **5 Arabic calligraphy fonts**, and animated artistic themes or custom uploaded background art, preview live with synced audio, and export a genuine **`.mp4` (H.264 + AAC)** right in your browser — with native **iPhone "Save to Photos / Share"** support via the iOS Share Sheet for WhatsApp Status, Instagram Reels, TikTok, or YouTube Shorts.
+2. **Quran & Reciters *(All 114 Surahs · 48 Verified Reciters · Background Listening · Tafsir & Seerah)*:** Read or listen to all 114 Surahs in crisp **Uthmani Arabic script** across **5 Quranic calligraphy fonts**, keep listening seamlessly via the **Floating Background Mini-Player** (with native lock-screen & earphone **Media Session** controls) when browsing other tabs, search and switch between **48 verified verse-by-verse reciters** with instant autocomplete, practice with **Repeat After Me (*Talqin*) Mode** and **A-B Ayah Looping**, open the **Tafsir & Prophetic Context Drawer** (*Tafsir*, *Why Revealed / Asbab al-Nuzul*, and *Life of the Prophet ﷺ* Seerah timeline), and browse Surahs in Mushaf or **Chronological Revelation Order**.
+3. **Quran Reel Studio *(9:16 Social Media MP4 Clip Generator)*:** Pick any Surah passage (or curated viral presets), choose from all **48 reciters**, **5 Arabic calligraphy fonts**, and animated artistic themes or custom uploaded background art, preview live with synced audio, and export a genuine **`.mp4` (H.264 + AAC)** right in your browser — with native **iPhone "Save to Photos / Share"** support via the iOS Share Sheet for WhatsApp Status, Instagram Reels, TikTok, or YouTube Shorts.
 
 ---
 
 ## Key Features
 
-### 1. Built-In Quran & 47 Searchable Reciters
-- **All 114 Surahs Ready Instantly:** Powered by **AlQuran.cloud (`api.alquran.cloud/v1`)**, **Islamic Network Audio CDN**, and **EveryAyah** (with offline text caching in `localStorage` and the PWA Service Worker).
-- **47 Verified Verse-by-Verse Reciters with Instant Autocomplete:** Search by English name, surname, Arabic name, or style (`Murattal`, `Mujawwad`, `Teaching (Muallim)`, `Tajweed Study`, `Warsh`) from any reciter picker without endless scrolling. Includes Mishary Alafasy, Al-Husary (Murattal, Muallim & Mujawwad), As-Sudais, Maher Al Muaiqly, Yasser Al-Dosari, Al-Minshawi (Murattal & Mujawwad), Abdul Basit (Murattal, Mujawwad & Warsh), Saad Al-Ghamdi, Nasser Al-Qatami, Ali Al-Hudhaify, Salah Bukhatir, Ali Jaber, Fares Abbad, Salah Al-Budair, Abdullah Al-Juhany, Abdul Muhsin Al-Qasim, Khalid Al-Qahtani, Saood Ash-Shuraym, Abu Bakr Ash-Shaatree, Ayman Sowaid, and more.
+### 1. Built-In Quran & 48 Searchable Reciters
+- **All 114 Surahs Ready Instantly:** Powered by **AlQuran.cloud (`api.alquran.cloud/v1`)**, **Islamic Network Audio CDN**, **EveryAyah**, and **MP3Quran timestamp-synced Surahs** (with offline text & timing caching in `localStorage` and the PWA Service Worker).
+- **48 Verified Verse-by-Verse Reciters with Instant Autocomplete:** Search by English name, surname, Arabic name, or style (`Murattal`, `Mujawwad`, `Teaching (Muallim)`, `Tajweed Study`, `Warsh`, `Al-Bazzi · Ibn Kathir`) from any reciter picker without endless scrolling. Includes Mishary Rashid Alafasy, Al-Husary (Murattal, Muallim & Mujawwad), As-Sudais, Maher Al Muaiqly, Yasser Al-Dosari, Al-Minshawi (Murattal & Mujawwad), Abdul Basit (Murattal, Mujawwad & Warsh), Saad Al-Ghamdi, Nasser Al-Qatami, Ali Al-Hudhaify, Salah Bukhatir, Okasha Kameny (Al-Bazzi), Ali Jaber, Fares Abbad, Salah Al-Budair, Abdullah Al-Juhany, Abdul Muhsin Al-Qasim, Khalid Al-Qahtani, Saood Ash-Shuraym, Abu Bakr Ash-Shaatree, Ayman Sowaid, and more.
 - **Synced Uthmani Mushaf Experience:**
   - Ornate Surah header, centered Bismillah banner, and traditional Arabic-Indic verse numerals (`﴿١﴾`, `﴿٢﴾`, ...).
   - **5 Quranic Arabic Fonts:** *Amiri Quran*, *Scheherazade New*, *Noto Naskh Arabic*, *Lateef*, and *Aref Ruqaa*, plus 4 font sizes (`S` / `M` / `L` / `XL`).
@@ -51,7 +51,7 @@ A **distraction-free, mobile-first Quran read-along PWA** built for everyday Qur
 
 ### 4. Quran Reel Studio (9:16 Social Clip Generator)
 - Pick any Surah and Ayah range (up to 20 ayahs) or use quick presets (e.g., *Ash-Shu'ara 26:88–93*).
-- Choose any of the **47 reciters** via autocomplete, pick any of the **5 Arabic fonts**, customize overlays (translation, transliteration, reciter credit), and select animated themes or upload your own background image.
+- Choose any of the **48 reciters** via autocomplete, pick any of the **5 Arabic fonts**, customize overlays (translation, transliteration, reciter credit), and select animated themes or upload your own background image.
 - **Client-Side MP4 Export Across Desktop, Android & iPhone:** Uses hardware-accelerated **WebCodecs (H.264 + AAC)** via `mp4-muxer` on Chrome/Edge/Android, and automatically switches to hardware H.264 + lazy-loaded **WASM AAC (`@mediabunny/aac-encoder` via `mediabunny`)** on **iPhone / iOS Safari 16.4+** so every exported iPhone MP4 includes crisp AAC audio (avoiding WebKit's silent `MediaRecorder` bug).
 - **Instant iPhone Audio Preview & Native Save/Share:** Live audio preview uses native HTML5 `<audio>` streaming (plays in under a second even when the iPhone silent switch is on), and one-tap **Save to Photos / Share** opens the native iOS Share Sheet (*Save Video* straight to iPhone Photos or share directly to WhatsApp), alongside **Save to Files (.mp4)**.
 
@@ -112,7 +112,7 @@ quran-read-along-player/
     │   ├── seerahTimeline.ts            # 114 Surah chronological orders & Seerah eras
     │   └── reelThemes.ts                # Reel Studio visual themes & viral presets
     ├── services/
-    │   ├── quranApi.ts                  # AlQuran.cloud + EveryAyah client & 47 reciters
+    │   ├── quranApi.ts                  # AlQuran.cloud, EveryAyah & MP3Quran client (48 reciters)
     │   ├── tafsirApi.ts                 # 5 Tafsir editions, Asbab al-Nuzul & Surah info
     │   ├── prayerTimes.ts               # Offline global prayer-time calculator (adhan)
     │   ├── cloudSync.ts                 # Supabase Auth & two-way Postgres sync

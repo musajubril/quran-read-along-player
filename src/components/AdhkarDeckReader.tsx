@@ -174,7 +174,22 @@ export const AdhkarDeckReader: React.FC<AdhkarDeckReaderProps> = ({
     const ayah = list[idx];
     if (!audio || !ayah) return;
     setAyahCursor(idx);
+    const startSec = ayah.audioStartSec ?? 0;
+    const isSameUrl = audio.src === ayah.audioUrl;
+    if (isSameUrl && audio.readyState >= 1) {
+      if (Math.abs(audio.currentTime - startSec) > 0.45) {
+        audio.currentTime = startSec;
+      }
+      void audio
+        .play()
+        .then(() => setIsPlayingAudio(true))
+        .catch(() => setIsPlayingAudio(false));
+      return;
+    }
     audio.src = ayah.audioUrl;
+    audio.onloadedmetadata = () => {
+      if (startSec > 0) audio.currentTime = startSec;
+    };
     audio.load();
     void audio
       .play()
@@ -249,6 +264,17 @@ export const AdhkarDeckReader: React.FC<AdhkarDeckReaderProps> = ({
       <audio
         ref={audioRef}
         preload="auto"
+        onTimeUpdate={(e) => {
+          const curAyah = quranAyahs[ayahCursor];
+          if (
+            curAyah?.audioEndSec !== undefined &&
+            !e.currentTarget.paused &&
+            e.currentTarget.currentTime >= curAyah.audioEndSec - 0.08
+          ) {
+            e.currentTarget.pause();
+            handleEmbeddedAudioEnded();
+          }
+        }}
         onEnded={handleEmbeddedAudioEnded}
         onPause={() => setIsPlayingAudio(false)}
         onPlay={() => setIsPlayingAudio(true)}

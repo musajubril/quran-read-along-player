@@ -46,6 +46,10 @@ const EVERYAYAH_RECITERS: Record<string, string> = {
   'ar.warshyassinaljazaery': 'warsh/warsh_yassin_al_jazaery_64kbps',
 };
 
+const MP3QURAN_RECITERS: Record<string, string> = {
+  'ar.okashakameny': 'https://cdn.mp3quran.net/audio/okasha-kameny/r2/',
+};
+
 export default async function handler(
   req: { query?: Record<string, string | string[] | undefined>; method?: string },
   res: {
@@ -74,19 +78,45 @@ export default async function handler(
     ? req.query?.bitrate[0]
     : req.query?.bitrate;
   const rawCode = Array.isArray(req.query?.code) ? req.query?.code[0] : req.query?.code;
+  const rawSurah = Array.isArray(req.query?.surah) ? req.query?.surah[0] : req.query?.surah;
 
   const reciter = (rawReciter ?? '').trim();
   const ayahNum = Number(rawAyah);
+  const surahNum = Number(rawSurah);
   const bitrate = rawBitrate && ALLOWED_BITRATES.has(rawBitrate) ? rawBitrate : '128';
   const code = (rawCode ?? '').trim();
 
-  if (
-    !VALID_RECITER.test(reciter) ||
-    !Number.isInteger(ayahNum) ||
-    ayahNum < 1 ||
-    ayahNum > 6236
-  ) {
-    res.status(400).json({ error: 'Invalid reciter or ayah parameter.' });
+  if (!VALID_RECITER.test(reciter)) {
+    res.status(400).json({ error: 'Invalid reciter parameter.' });
+    return;
+  }
+
+  const mp3QuranBase = MP3QURAN_RECITERS[reciter];
+  if (mp3QuranBase) {
+    if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114) {
+      res.status(400).json({ error: 'Invalid MP3Quran surah parameter.' });
+      return;
+    }
+    const sss = String(surahNum).padStart(3, '0');
+    const upstreamUrl = `${mp3QuranBase}${sss}.mp3`;
+    try {
+      const upstream = await fetch(upstreamUrl);
+      if (upstream.ok) {
+        const buffer = Buffer.from(await upstream.arrayBuffer());
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.status(200).send(buffer);
+        return;
+      }
+    } catch {
+      // Fall through to 502 below
+    }
+    res.status(502).json({ error: 'Unable to fetch upstream recitation audio.' });
+    return;
+  }
+
+  if (!Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 6236) {
+    res.status(400).json({ error: 'Invalid ayah parameter.' });
     return;
   }
 

@@ -3,10 +3,19 @@ import type { QuranAyah, QuranReciter, SurahDetail, SurahSummary } from '../type
 const API_BASE = 'https://api.alquran.cloud/v1';
 const SURAH_LIST_CACHE_KEY = 'quran_api_surah_list_v1';
 const SURAH_TEXT_CACHE_PREFIX = 'quran_api_surah_text_v2_';
+const MP3QURAN_TIMING_CACHE_PREFIX = 'mp3quran_timing_v1_';
+
+interface Mp3QuranAyahTiming {
+  ayah: number;
+  start_time: number; // milliseconds
+  end_time: number; // milliseconds
+}
+
+const mp3QuranTimingMemCache = new Map<string, Mp3QuranAyahTiming[]>();
 
 /**
- * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud (Islamic Network CDN)
- * and EveryAyah (47 total verified full-Quran reciters & recitation styles).
+ * Curated, verified verse-by-verse Arabic reciters available on AlQuran.cloud (Islamic Network CDN),
+ * EveryAyah, and MP3Quran timestamp-synced Surahs (48 total verified full-Quran reciters & styles).
  */
 export const FEATURED_RECITERS: QuranReciter[] = [
   {
@@ -118,6 +127,16 @@ export const FEATURED_RECITERS: QuranReciter[] = [
     arabicName: 'صلاح بو خاطر',
     style: 'Murattal',
     everyAyahSubfolder: 'Salaah_AbdulRahman_Bukhatir_128kbps',
+  },
+  {
+    identifier: 'ar.okashakameny',
+    englishName: 'Okasha Kameny (Al-Bazzi)',
+    arabicName: 'عكاشة كميني (البزي عن ابن كثير)',
+    style: 'Al-Bazzi · Ibn Kathir',
+    mp3QuranConfig: {
+      readId: 296,
+      serverBase: 'https://cdn.mp3quran.net/audio/okasha-kameny/r2/',
+    },
   },
   {
     identifier: 'ar.alijaber',
@@ -448,6 +467,99 @@ interface AlQuranEditionBlock {
   };
 }
 
+async function fetchMp3QuranTimings(
+  readId: number,
+  surahNumber: number
+): Promise<Mp3QuranAyahTiming[]> {
+  const cacheKey = `${readId}_${surahNumber}`;
+  const mem = mp3QuranTimingMemCache.get(cacheKey);
+  if (mem) return mem;
+
+  try {
+    const cachedRaw = localStorage.getItem(`${MP3QURAN_TIMING_CACHE_PREFIX}${cacheKey}`);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw) as Mp3QuranAyahTiming[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        mp3QuranTimingMemCache.set(cacheKey, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Proceed to fetch
+  }
+
+  const res = await fetch(
+    `https://mp3quran.net/api/v3/ayat_timing?surah=${surahNumber}&read=${readId}`
+  );
+  if (!res.ok) {
+    throw new Error(`Could not load ayah timings for Surah ${surahNumber} (HTTP ${res.status}).`);
+  }
+  const json = (await res.json()) as Mp3QuranAyahTiming[] | { value?: Mp3QuranAyahTiming[] };
+  const list = Array.isArray(json) ? json : Array.isArray(json?.value) ? json.value : [];
+  const cleaned = list
+    .filter(
+      (item) =>
+        item &&
+        typeof item.ayah === 'number' &&
+        item.ayah >= 1 &&
+        typeof item.start_time === 'number' &&
+        typeof item.end_time === 'number'
+    )
+    .sort((a, b) => a.ayah - b.ayah);
+
+  mp3QuranTimingMemCache.set(cacheKey, cleaned);
+  try {
+    localStorage.setItem(`${MP3QURAN_TIMING_CACHE_PREFIX}${cacheKey}`, JSON.stringify(cleaned));
+  } catch {
+    // Ignore storage quota
+  }
+  return cleaned;
+}
+
+function attachMp3QuranAudio(
+  ayahs: Array<{
+    number: number;
+    numberInSurah: number;
+    arabicText: string;
+    transliterationText: string;
+    translationText: string;
+    juz: number;
+    page: number;
+  }>,
+  surahNumber: number,
+  serverBase: string,
+  timings: Mp3QuranAyahTiming[]
+): QuranAyah[] {
+  const sss = String(surahNumber).padStart(3, '0');
+  const surahAudioUrl = `${serverBase}${sss}.mp3`;
+  const byAyah = new Map<number, Mp3QuranAyahTiming>();
+  for (const t of timings) {
+    byAyah.set(t.ayah, t);
+  }
+  const lastTiming = timings.length > 0 ? timings[timings.length - 1] : null;
+  const maxSurahAyah = ayahs.length;
+
+  return ayahs.map((a, idx) => {
+    const exact = byAyah.get(a.numberInSurah) ?? timings[Math.min(idx, timings.length - 1)];
+    const startSec = exact ? Math.max(0, exact.start_time / 1000) : 0;
+    let endSec = exact ? Math.max(startSec + 0.5, exact.end_time / 1000) : undefined;
+
+    // If this Riwayah has extra verse divisions at the end (e.g. Al-Ikhlas 5 vs 4),
+    // extend the last displayed ayah cleanly to the end of the Surah audio.
+    if (a.numberInSurah === maxSurahAyah && lastTiming && endSec !== undefined) {
+      endSec = Math.max(endSec, lastTiming.end_time / 1000);
+    }
+
+    return {
+      ...a,
+      audioUrl: surahAudioUrl,
+      audioFallbacks: [],
+      audioStartSec: startSec,
+      audioEndSec: endSec,
+    };
+  });
+}
+
 function buildAudioUrls(
   reciterId: string,
   globalAyahNumber: number,
@@ -484,12 +596,30 @@ export async function fetchSurahDetail(
   surahNumber: number,
   reciterId: string
 ): Promise<SurahDetail> {
+  const reciter = getReciterById(reciterId);
+  const mp3Quran = reciter.mp3QuranConfig;
+
   // Check if Arabic + English text is already cached locally
   try {
     const cachedRaw = localStorage.getItem(`${SURAH_TEXT_CACHE_PREFIX}${surahNumber}`);
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw) as CachedSurahBase;
       if (cached && cached.surah && Array.isArray(cached.ayahs) && cached.ayahs.length > 0) {
+        if (mp3Quran) {
+          const timings = await fetchMp3QuranTimings(mp3Quran.readId, surahNumber);
+          return {
+            surah: cached.surah,
+            reciterId,
+            hasBismillahHeader: surahNumber !== 1 && surahNumber !== 9,
+            ayahs: attachMp3QuranAudio(
+              cached.ayahs,
+              surahNumber,
+              mp3Quran.serverBase,
+              timings
+            ),
+          };
+        }
+
         return {
           surah: cached.surah,
           reciterId,
@@ -509,14 +639,16 @@ export async function fetchSurahDetail(
     // Fallback to fresh API fetch
   }
 
-  const reciter = getReciterById(reciterId);
-  const usesEveryAyah = Boolean(reciter.everyAyahSubfolder);
-  const editions = usesEveryAyah
+  const usesExternalAudio = Boolean(reciter.everyAyahSubfolder || mp3Quran);
+  const editions = usesExternalAudio
     ? 'quran-uthmani,en.transliteration,en.sahih'
     : `quran-uthmani,en.transliteration,en.sahih,${encodeURIComponent(reciterId)}`;
 
   const url = `${API_BASE}/surah/${surahNumber}/editions/${editions}`;
-  const response = await fetch(url);
+  const [response, mp3Timings] = await Promise.all([
+    fetch(url),
+    mp3Quran ? fetchMp3QuranTimings(mp3Quran.readId, surahNumber) : Promise.resolve(null),
+  ]);
   if (!response.ok) {
     throw new Error(`Unable to load Surah ${surahNumber} (HTTP ${response.status}).`);
   }
@@ -529,7 +661,7 @@ export async function fetchSurahDetail(
   const arabicBlock = json.data.find((d) => d.edition.identifier === 'quran-uthmani') ?? json.data[0];
   const translitBlock = json.data.find((d) => d.edition.identifier === 'en.transliteration');
   const englishBlock = json.data.find((d) => d.edition.identifier === 'en.sahih');
-  const audioBlock = usesEveryAyah
+  const audioBlock = usesExternalAudio
     ? undefined
     : json.data.find((d) => d.edition.identifier === reciterId) ?? json.data[json.data.length - 1];
 
@@ -542,27 +674,40 @@ export async function fetchSurahDetail(
     revelationType: arabicBlock.revelationType,
   };
 
-  const ayahs: QuranAyah[] = arabicBlock.ayahs.map((a, idx) => {
+  const baseAyahs = arabicBlock.ayahs.map((a, idx) => {
     const tr = translitBlock?.ayahs[idx];
     const en = englishBlock?.ayahs[idx];
-    const au = audioBlock?.ayahs[idx];
-    const fallbackUrls = buildAudioUrls(reciterId, a.number, surahNumber, a.numberInSurah);
-
     return {
       number: a.number,
       numberInSurah: a.numberInSurah,
       arabicText: cleanArabicText(a.text, surahNumber, a.numberInSurah),
       transliterationText: tr?.text?.trim() ?? '',
       translationText: en?.text?.trim() ?? '',
-      audioUrl: usesEveryAyah ? fallbackUrls.primary : au?.audio || fallbackUrls.primary,
-      audioFallbacks:
-        !usesEveryAyah && au?.audioSecondary && au.audioSecondary.length > 0
-          ? au.audioSecondary
-          : fallbackUrls.fallbacks,
       juz: a.juz,
       page: a.page,
     };
   });
+
+  const ayahs: QuranAyah[] =
+    mp3Quran && mp3Timings
+      ? attachMp3QuranAudio(baseAyahs, surahNumber, mp3Quran.serverBase, mp3Timings)
+      : baseAyahs.map((base, idx) => {
+          const au = audioBlock?.ayahs[idx];
+          const fallbackUrls = buildAudioUrls(
+            reciterId,
+            base.number,
+            surahNumber,
+            base.numberInSurah
+          );
+          return {
+            ...base,
+            audioUrl: usesExternalAudio ? fallbackUrls.primary : au?.audio || fallbackUrls.primary,
+            audioFallbacks:
+              !usesExternalAudio && au?.audioSecondary && au.audioSecondary.length > 0
+                ? au.audioSecondary
+                : fallbackUrls.fallbacks,
+          };
+        });
 
   // Cache the text + metadata locally (keep storage light by omitting huge surahs only if quota hit)
   try {

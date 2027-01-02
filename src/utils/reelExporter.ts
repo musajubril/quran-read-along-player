@@ -126,6 +126,81 @@ export async function prepareReelAudio(
   const ownsCtx = !existingAudioCtx;
 
   try {
+    // Full-Surah timestamped reciter (e.g. MP3Quran Okasha Kameny):
+    // Fetch the Surah MP3 once and slice each selected ayah's [audioStartSec, audioEndSec] window.
+    if (ayahs[0]?.audioStartSec !== undefined) {
+      onProgress?.(1, ayahs.length);
+      const surahMatch = ayahs[0].audioUrl.match(/\/(\d{3})\.mp3$/);
+      const surahNum = surahMatch ? parseInt(surahMatch[1], 10) : 1;
+      const proxyUrl = `/api/audio-proxy?reciter=${encodeURIComponent(
+        reciterId
+      )}&surah=${surahNum}`;
+
+      const res = await fetchWithTimeout(proxyUrl, signal);
+      if (!res.ok) {
+        throw new Error(
+          `Could not fetch Surah audio for this reciter (HTTP ${res.status}).`
+        );
+      }
+
+      const arrayBuf = await res.arrayBuffer();
+      if (signal?.aborted) throw new Error('Export cancelled.');
+      onProgress?.(ayahs.length, ayahs.length);
+      const fullBuf = await decodeAudioDataSafe(audioCtx, arrayBuf);
+
+      const sampleRate = fullBuf.sampleRate;
+      const fullL = fullBuf.getChannelData(0);
+      const fullR = fullBuf.numberOfChannels > 1 ? fullBuf.getChannelData(1) : fullL;
+
+      const slices: Array<{ startSample: number; lengthSamples: number; durSec: number }> = [];
+      const segments: ReelAyahSegment[] = [];
+      let cursorSec = 0;
+
+      for (let i = 0; i < ayahs.length; i++) {
+        const a = ayahs[i];
+        const sSec = Math.max(0, a.audioStartSec ?? 0);
+        const eSec = Math.min(fullBuf.duration, a.audioEndSec ?? fullBuf.duration);
+        const startSample = Math.min(fullL.length, Math.floor(sSec * sampleRate));
+        const endSample = Math.min(
+          fullL.length,
+          Math.max(startSample + 1, Math.floor(eSec * sampleRate))
+        );
+        const lengthSamples = endSample - startSample;
+        const durSec = lengthSamples / sampleRate;
+        const gap = i < ayahs.length - 1 ? INTER_AYAH_GAP_SEC : OUTRO_TAIL_SEC;
+
+        slices.push({ startSample, lengthSamples, durSec });
+        segments.push({
+          ayah: a,
+          startSec: cursorSec,
+          endSec: cursorSec + durSec + gap,
+        });
+        cursorSec += durSec + gap;
+      }
+
+      const totalDurationSec = cursorSec;
+      const totalSamples = Math.ceil(totalDurationSec * sampleRate);
+      const combined = audioCtx.createBuffer(2, totalSamples, sampleRate);
+      const leftOut = combined.getChannelData(0);
+      const rightOut = combined.getChannelData(1);
+
+      for (let i = 0; i < slices.length; i++) {
+        const { startSample, lengthSamples } = slices[i];
+        const offsetSample = Math.floor(segments[i].startSec * sampleRate);
+        const copyLen = Math.min(lengthSamples, totalSamples - offsetSample);
+        for (let s = 0; s < copyLen; s++) {
+          leftOut[offsetSample + s] = fullL[startSample + s];
+          rightOut[offsetSample + s] = fullR[startSample + s];
+        }
+      }
+
+      return {
+        segments,
+        totalDurationSec,
+        combinedBuffer: combined,
+      };
+    }
+
     const decodedBuffers: AudioBuffer[] = [];
 
     for (let i = 0; i < ayahs.length; i++) {

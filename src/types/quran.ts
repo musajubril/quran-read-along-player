@@ -19,6 +19,11 @@ export interface QuranReciter {
   style?: string;
   /** Optional EveryAyah subfolder when audio is served from everyayah.com instead of Islamic Network CDN */
   everyAyahSubfolder?: string;
+  /** Optional MP3Quran full-Surah MP3 + millisecond ayah timing config */
+  mp3QuranConfig?: {
+    readId: number;
+    serverBase: string;
+  };
 }
 
 export interface QuranAyah {
@@ -32,10 +37,14 @@ export interface QuranAyah {
   transliterationText: string;
   /** English Sahih International translation */
   translationText: string;
-  /** Primary MP3 URL */
+  /** Primary MP3 URL (per-ayah MP3 or full-Surah MP3 when audioStartSec/audioEndSec are set) */
   audioUrl: string;
   /** Fallback lower-bitrate MP3 URLs */
   audioFallbacks: string[];
+  /** Optional start offset in seconds within a full-Surah MP3 (MP3Quran timestamped reciters) */
+  audioStartSec?: number;
+  /** Optional end offset in seconds within a full-Surah MP3 (MP3Quran timestamped reciters) */
+  audioEndSec?: number;
   juz: number;
   page: number;
 }

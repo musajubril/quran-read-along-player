@@ -63,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
               {mode === 'dashboard'
                 ? 'Hasanat · Streaks · Sunnah Routines'
                 : mode === 'quran'
-                  ? 'Synced Text, Tafsir & 47 Reciters'
+                  ? 'Synced Text, Tafsir & 48 Reciters'
                   : '9:16 Social Media Clip Studio'}
             </span>
           </span>

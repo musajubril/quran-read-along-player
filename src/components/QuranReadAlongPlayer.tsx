@@ -174,6 +174,9 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
 
   const shouldPlayNextLoadRef = useRef<boolean>(autoPlayOnLoad);
   const usedFallbackRef = useRef<boolean>(false);
+  const loadedAudioUrlRef = useRef<string>('');
+  const pendingSeekSecRef = useRef<number | null>(null);
+  const segmentEndedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
   const detailRef = useRef<SurahDetail | null>(null);
   const activeIndexRef = useRef<number>(activeAyahIndex);
@@ -326,17 +329,49 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     }
   }, [externalPauseToken]);
 
-  // Load current Ayah audio into <audio>, preserve pitch & speed, and preload the next Ayah
+  // Load current Ayah audio into <audio> (or seek smoothly within a full-Surah MP3),
+  // preserve pitch & speed, and preload the next Ayah
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
 
     usedFallbackRef.current = false;
+    segmentEndedRef.current = false;
     setAudioError(null);
     setAyahTime(0);
-    setAyahDuration(0);
+
+    const startSec = activeAyah.audioStartSec ?? 0;
+    const endSec = activeAyah.audioEndSec;
+    setAyahDuration(endSec !== undefined ? Math.max(0.5, endSec - startSec) : 0);
 
     const rate = playbackRateRef.current;
+    const isSameSurahFile =
+      loadedAudioUrlRef.current === activeAyah.audioUrl && Boolean(audio.src);
+
+    if (isSameSurahFile) {
+      // Same full-Surah MP3 (e.g. MP3Quran): seek only if user jumped/replayed; keep sequential playback gapless
+      if (Math.abs(audio.currentTime - startSec) > 0.5) {
+        if (audio.readyState >= 1) {
+          audio.currentTime = startSec;
+        } else {
+          pendingSeekSecRef.current = startSec;
+        }
+      }
+      applyPlaybackSettings(audio, rate);
+      if (shouldPlayNextLoadRef.current && audio.paused) {
+        const p = audio.play();
+        if (p) {
+          p.then(() => applyPlaybackSettings(audio, playbackRateRef.current)).catch(() => {
+            setIsPlaying(false);
+            setIsBuffering(false);
+          });
+        }
+      }
+      return;
+    }
+
+    loadedAudioUrlRef.current = activeAyah.audioUrl;
+    pendingSeekSecRef.current = startSec > 0 ? startSec : null;
     audio.defaultPlaybackRate = rate;
     audio.src = activeAyah.audioUrl;
     audio.load();
@@ -355,14 +390,16 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       }
     }
 
-    // Preload next Ayah audio in background for smooth transitions
+    // Preload next Ayah audio in background for smooth transitions (only for per-ayah URLs)
     if (detail && activeAyahIndex + 1 < detail.ayahs.length) {
       const nextUrl = detail.ayahs[activeAyahIndex + 1].audioUrl;
-      if (!preloadAudioRef.current) {
-        preloadAudioRef.current = new Audio();
+      if (nextUrl !== activeAyah.audioUrl) {
+        if (!preloadAudioRef.current) {
+          preloadAudioRef.current = new Audio();
+        }
+        preloadAudioRef.current.preload = 'auto';
+        preloadAudioRef.current.src = nextUrl;
       }
-      preloadAudioRef.current.preload = 'auto';
-      preloadAudioRef.current.src = nextUrl;
     }
   }, [activeAyah, detail, activeAyahIndex, applyPlaybackSettings]);
 
@@ -450,7 +487,8 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     (silent = false) => {
       const audio = audioRef.current;
       if (!audio || !activeAyah) return;
-      audio.currentTime = 0;
+      segmentEndedRef.current = false;
+      audio.currentTime = activeAyah.audioStartSec ?? 0;
       setAyahTime(0);
       applyPlaybackSettings(audio, playbackRateRef.current);
       shouldPlayNextLoadRef.current = true;
@@ -534,9 +572,17 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
       setSessionHasanat((prev) => prev + letters * HASANAT_PER_LETTER);
     }
 
-    const dur = audioRef.current?.duration ?? ayahDuration;
+    const dur =
+      finishedAyah?.audioStartSec !== undefined && finishedAyah.audioEndSec !== undefined
+        ? Math.max(0.5, finishedAyah.audioEndSec - finishedAyah.audioStartSec)
+        : (audioRef.current?.duration ?? ayahDuration);
+
+    let replayed = false;
     const handled = repeatAfterMe.handleAyahEnded(dur, playbackRateRef.current, {
-      replayCurrentAyah: () => replayCurrentAyah(true),
+      replayCurrentAyah: () => {
+        replayed = true;
+        replayCurrentAyah(true);
+      },
       advanceNextAyah: advanceAfterAyahFinished,
       onLearnerTurnCompleted: () => {
         if (letters > 0) {
@@ -549,6 +595,9 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
     if (!handled) {
       advanceAfterAyahFinished();
     } else {
+      if (!replayed && audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
       setIsPlaying(false);
     }
   };
@@ -795,13 +844,32 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
         }}
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
-          setAyahTime(el.currentTime);
-          if (Number.isFinite(el.duration)) setAyahDuration(el.duration);
+          if (activeAyah?.audioStartSec !== undefined && activeAyah.audioEndSec !== undefined) {
+            const startSec = activeAyah.audioStartSec;
+            const endSec = activeAyah.audioEndSec;
+            setAyahTime(Math.max(0, el.currentTime - startSec));
+            setAyahDuration(Math.max(0.5, endSec - startSec));
+            if (!el.paused && !segmentEndedRef.current && el.currentTime >= endSec - 0.08) {
+              segmentEndedRef.current = true;
+              handleAudioEnded();
+            }
+          } else {
+            setAyahTime(el.currentTime);
+            if (Number.isFinite(el.duration)) setAyahDuration(el.duration);
+          }
         }}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           applyPlaybackSettings(el, playbackRateRef.current);
-          if (Number.isFinite(el.duration)) setAyahDuration(el.duration);
+          if (pendingSeekSecRef.current !== null) {
+            el.currentTime = pendingSeekSecRef.current;
+            pendingSeekSecRef.current = null;
+          }
+          if (activeAyah?.audioStartSec !== undefined && activeAyah.audioEndSec !== undefined) {
+            setAyahDuration(Math.max(0.5, activeAyah.audioEndSec - activeAyah.audioStartSec));
+          } else if (Number.isFinite(el.duration)) {
+            setAyahDuration(el.duration);
+          }
         }}
         onEnded={handleAudioEnded}
         onError={handleAudioError}

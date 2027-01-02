@@ -1344,7 +1344,7 @@ export const App: React.FC = () => {
               ? 'Hasanat Tracker · Streaks · Sunnah Routines · Cloud Sync'
               : mode === 'reels'
                 ? 'Quran Reel Studio · 9:16 Client-Side MP4 Export'
-                : 'Synced Uthmani Mushaf · 47 Reciters · Tafsir & Seerah · Auto-Save Active'}
+                : 'Synced Uthmani Mushaf · 48 Reciters · Tafsir & Seerah · Auto-Save Active'}
           </span>
         </footer>
       )}

@@ -443,18 +443,42 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
       previewAyahIdxRef.current = idx;
       previewUsedFallbackRef.current = false;
       previewAyahTimeRef.current = 0;
-      previewAyahDurRef.current = 0;
+
+      const startSec = ayah.audioStartSec ?? 0;
+      const endSec = ayah.audioEndSec;
+      previewAyahDurRef.current =
+        endSec !== undefined ? Math.max(0.5, endSec - startSec) : 0;
       setPreviewAyahIndex(idx);
 
+      let advancedSegment = false;
+
       audio.onloadedmetadata = () => {
-        if (Number.isFinite(audio.duration)) {
+        if (startSec > 0 && Math.abs(audio.currentTime - startSec) > 0.45) {
+          audio.currentTime = startSec;
+        }
+        if (endSec !== undefined) {
+          previewAyahDurRef.current = Math.max(0.5, endSec - startSec);
+        } else if (Number.isFinite(audio.duration)) {
           previewAyahDurRef.current = audio.duration;
         }
       };
       audio.ontimeupdate = () => {
-        previewAyahTimeRef.current = audio.currentTime;
-        if (Number.isFinite(audio.duration)) {
-          previewAyahDurRef.current = audio.duration;
+        if (endSec !== undefined) {
+          previewAyahTimeRef.current = Math.max(0, audio.currentTime - startSec);
+          previewAyahDurRef.current = Math.max(0.5, endSec - startSec);
+          if (!advancedSegment && !audio.paused && audio.currentTime >= endSec - 0.08) {
+            advancedSegment = true;
+            if (idx + 1 < selectedAyahs.length) {
+              playPreviewAtIndex(idx + 1);
+            } else {
+              stopAudioPreview();
+            }
+          }
+        } else {
+          previewAyahTimeRef.current = audio.currentTime;
+          if (Number.isFinite(audio.duration)) {
+            previewAyahDurRef.current = audio.duration;
+          }
         }
       };
       audio.onplaying = () => {
@@ -462,6 +486,8 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
         setIsPlayingPreview(true);
       };
       audio.onended = () => {
+        if (advancedSegment) return;
+        advancedSegment = true;
         if (idx + 1 < selectedAyahs.length) {
           playPreviewAtIndex(idx + 1);
         } else {
@@ -474,8 +500,13 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
           const everyAyahMatch = ayah.audioUrl.match(
             /^https:\/\/everyayah\.com\/data\/.+\/(\d{6})\.mp3$/
           );
-          const codeParam = everyAyahMatch ? `&code=${everyAyahMatch[1]}` : '';
-          audio.src = `/api/audio-proxy?reciter=${encodeURIComponent(reciterId)}&ayah=${ayah.number}${codeParam}`;
+          const surahMatch = ayah.audioUrl.match(/\/(\d{3})\.mp3$/);
+          if (ayah.audioStartSec !== undefined && surahMatch) {
+            audio.src = `/api/audio-proxy?reciter=${encodeURIComponent(reciterId)}&surah=${parseInt(surahMatch[1], 10)}`;
+          } else {
+            const codeParam = everyAyahMatch ? `&code=${everyAyahMatch[1]}` : '';
+            audio.src = `/api/audio-proxy?reciter=${encodeURIComponent(reciterId)}&ayah=${ayah.number}${codeParam}`;
+          }
           audio.load();
           void audio.play().catch(() => {
             stopAudioPreview();
@@ -487,6 +518,18 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
         setExportError('Unable to preview audio for this selection. Please check your connection.');
       };
 
+      // If same full-Surah MP3 is already loaded, seek cleanly without reloading
+      if (audio.src === ayah.audioUrl && audio.readyState >= 1) {
+        if (Math.abs(audio.currentTime - startSec) > 0.45) {
+          audio.currentTime = startSec;
+        }
+        void audio.play().catch(() => {
+          stopAudioPreview();
+          setExportError('Tap Preview with Audio again to start audio playback.');
+        });
+        return;
+      }
+
       audio.src = ayah.audioUrl;
       audio.load();
       void audio.play().catch(() => {
@@ -494,9 +537,9 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
         setExportError('Tap Preview with Audio again to start audio playback.');
       });
 
-      // Preload next ayah silently for smooth transitions
+      // Preload next ayah silently for smooth transitions (only for per-ayah URLs)
       const nextAyah = selectedAyahs[idx + 1];
-      if (nextAyah) {
+      if (nextAyah && nextAyah.audioUrl !== ayah.audioUrl) {
         if (!previewPreloadRef.current) {
           previewPreloadRef.current = new Audio();
           previewPreloadRef.current.preload = 'auto';

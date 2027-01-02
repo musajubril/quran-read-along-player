@@ -138,6 +138,9 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
 
   const shouldAutoPlayRef = useRef(false);
   const usedFallbackRef = useRef(false);
+  const loadedAudioUrlRef = useRef<string>('');
+  const pendingSeekSecRef = useRef<number | null>(null);
+  const segmentEndedRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
   const playbackRateRef = useRef<PlaybackSpeed>(playbackRate);
   playbackRateRef.current = playbackRate;
@@ -235,14 +238,39 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   const currentRepeatsDone = repeatsById[activeItem.id] ?? 0;
   const isItemDone = completedIds.includes(activeItem.id);
 
-  // Sync audio source (preserve selected speed across every ayah transition)
+  // Sync audio source (supports both per-ayah MP3s and full-Surah timestamped MP3s)
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
     usedFallbackRef.current = false;
+    segmentEndedRef.current = false;
     setAyahTime(0);
-    setAyahDuration(0);
+
+    const startSec = activeAyah.audioStartSec ?? 0;
+    const endSec = activeAyah.audioEndSec;
+    setAyahDuration(endSec !== undefined ? Math.max(0.5, endSec - startSec) : 0);
+
     const rate = playbackRateRef.current;
+    const isSameSurahFile =
+      loadedAudioUrlRef.current === activeAyah.audioUrl && Boolean(audio.src);
+
+    if (isSameSurahFile) {
+      if (Math.abs(audio.currentTime - startSec) > 0.5) {
+        if (audio.readyState >= 1) audio.currentTime = startSec;
+        else pendingSeekSecRef.current = startSec;
+      }
+      applyPlaybackSettings(audio, rate);
+      if (shouldAutoPlayRef.current && audio.paused) {
+        void audio
+          .play()
+          .then(() => applyPlaybackSettings(audio, playbackRateRef.current))
+          .catch(() => setIsPlaying(false));
+      }
+      return;
+    }
+
+    loadedAudioUrlRef.current = activeAyah.audioUrl;
+    pendingSeekSecRef.current = startSec > 0 ? startSec : null;
     audio.defaultPlaybackRate = rate;
     audio.src = activeAyah.audioUrl;
     audio.load();
@@ -276,7 +304,8 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
   const replayCurrentAyah = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !activeAyah) return;
-    audio.currentTime = 0;
+    segmentEndedRef.current = false;
+    audio.currentTime = activeAyah.audioStartSec ?? 0;
     setAyahTime(0);
     applyPlaybackSettings(audio, playbackRateRef.current);
     shouldAutoPlayRef.current = true;
@@ -459,18 +488,38 @@ export const NightSunnahReader: React.FC<NightSunnahReaderProps> = ({
         }}
         onPause={() => setIsPlaying(false)}
         onLoadedMetadata={(e) => {
-          applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
-          if (Number.isFinite(e.currentTarget.duration)) {
-            setAyahDuration(e.currentTarget.duration);
+          const el = e.currentTarget;
+          applyPlaybackSettings(el, playbackRateRef.current);
+          if (pendingSeekSecRef.current !== null) {
+            el.currentTime = pendingSeekSecRef.current;
+            pendingSeekSecRef.current = null;
+          }
+          if (activeAyah?.audioStartSec !== undefined && activeAyah.audioEndSec !== undefined) {
+            setAyahDuration(Math.max(0.5, activeAyah.audioEndSec - activeAyah.audioStartSec));
+          } else if (Number.isFinite(el.duration)) {
+            setAyahDuration(el.duration);
           }
         }}
         onCanPlay={(e) => {
           applyPlaybackSettings(e.currentTarget, playbackRateRef.current);
         }}
         onTimeUpdate={(e) => {
-          setAyahTime(e.currentTarget.currentTime);
-          if (Number.isFinite(e.currentTarget.duration)) {
-            setAyahDuration(e.currentTarget.duration);
+          const el = e.currentTarget;
+          if (activeAyah?.audioStartSec !== undefined && activeAyah.audioEndSec !== undefined) {
+            const startSec = activeAyah.audioStartSec;
+            const endSec = activeAyah.audioEndSec;
+            setAyahTime(Math.max(0, el.currentTime - startSec));
+            setAyahDuration(Math.max(0.5, endSec - startSec));
+            if (!el.paused && !segmentEndedRef.current && el.currentTime >= endSec - 0.08) {
+              segmentEndedRef.current = true;
+              el.pause();
+              handleAyahEnded();
+            }
+          } else {
+            setAyahTime(el.currentTime);
+            if (Number.isFinite(el.duration)) {
+              setAyahDuration(el.duration);
+            }
           }
         }}
         onEnded={handleAyahEnded}
