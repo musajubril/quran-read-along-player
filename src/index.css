@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   --color-background: #ffffff;
   --color-foreground: #162e2f;
   --color-popover: #ffffff;
@@ -4756,20 +4756,47 @@ select {
 
   .player-topbar-right {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    flex-wrap: wrap;
+    overflow: visible;
+    padding-bottom: 0;
+    padding-right: 0;
     gap: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
 
-  .player-topbar-right::-webkit-scrollbar {
+  .player-topbar-right .status-pill-awake {
     display: none;
   }
 
-  .player-topbar-right > * {
-    flex-shrink: 0;
+  .player-topbar-right [data-slot='select-trigger'] {
+    width: auto !important;
+    min-width: 112px;
+    max-width: 150px;
+    flex: 1 1 112px;
+    padding-left: 9px;
+    padding-right: 8px;
+    font-size: 0.76rem;
+  }
+
+  .player-topbar-right [data-slot='select-value'] .font-arabic-sample {
+    display: none;
+  }
+
+  .player-topbar-right .control-prefix-icon {
+    display: none;
+  }
+
+  .player-topbar-right .seg-btn {
+    padding: 4px 7px;
+    font-size: 0.73rem;
+  }
+
+  .player-topbar-right .btn-sm {
+    padding: 5px 8px;
+    font-size: 0.73rem;
+  }
+
+  .repeat-word-extra {
+    display: none;
   }
 
   .player-topbar-right .btn-icon[aria-label='Keyboard Shortcuts'] {
@@ -4834,30 +4861,64 @@ select {
   }
 
   .controls-bar > .controls-group:first-child {
+    position: relative;
+    width: 100%;
+    min-height: 46px;
     justify-content: center;
-    gap: 8px;
+    align-items: center;
+    gap: 12px;
   }
 
   .controls-bar .btn-rewind {
-    padding: 7px 10px;
-    font-size: 0.78rem;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    gap: 4px;
   }
 
   .controls-study {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 2px;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    overflow: visible;
+    padding-bottom: 0;
     gap: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
 
-  .controls-study::-webkit-scrollbar {
+  .controls-study .reciter-control-wrap,
+  .controls-study > button[role='combobox'] {
+    flex: 1 1 116px;
+    min-width: 0;
+    width: auto !important;
+  }
+
+  .controls-study .reciter-control-wrap > button[role='combobox'] {
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  .controls-study .control-prefix-icon {
     display: none;
   }
 
-  .controls-study > * {
+  .controls-study .segmented-control {
     flex-shrink: 0;
+  }
+
+  .controls-study .seg-btn {
+    padding: 5px 6px;
+    font-size: 0.72rem;
+  }
+
+  .controls-study .ab-loop-group {
+    width: 100%;
+    justify-content: center;
+    padding: 3px 6px;
   }
 
   .controls-right {
@@ -4865,8 +4926,8 @@ select {
   }
 
   .btn-play-toggle {
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
   }
 
   /* Repeat After Me Strip Mobile Layout — clean wrap, zero horizontal clipping */
@@ -4977,7 +5038,8 @@ select {
   }
 
   .prayer-slot-time {
-    font-size: 0.65rem;
+    font-size: 0.62rem;
+    white-space: nowrap;
   }
 
   /* Continue Reading Mobile Card */
@@ -6930,5 +6992,39 @@ select {
   .tasbih-tap-circle {
     width: 136px;
     height: 136px;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-header-inner {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+
+  .brand-button {
+    gap: 6px;
+  }
+
+  .brand-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .brand-title {
+    font-size: 0.88rem;
+  }
+
+  .header-actions {
+    gap: 5px;
+  }
+
+  .header-hasanat-chip {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+
+  .header-signin-btn {
+    padding: 5px 8px;
+    font-size: 0.74rem;
   }
 }

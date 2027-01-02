@@ -10,12 +10,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
     "@radix-ui/react-select": "^2.5.3",
     "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/vite": "^4.3.5",
     "adhan": "^4.4.6",
     "clsx": "^2.1.1",
     "lucide-react": "^0.469.0",
+    "mediabunny": "^1.66.8",
     "mp4-muxer": "^5.2.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

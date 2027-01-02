@@ -1256,6 +1256,7 @@ export const App: React.FC = () => {
             defaultReciterId={selectedReciterId}
             arabicFont={arabicFont}
             onArabicFontChange={handleArabicFontChange}
+            onAudioPlaybackStart={() => setQuranPauseToken((t) => t + 1)}
           />
         ) : activeSurahNumber !== null && isQuranReaderExpanded ? null : (
           <div className="home-stack">

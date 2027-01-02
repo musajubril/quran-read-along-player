@@ -977,7 +977,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
                     <span>{font.label}</span>
                     <span
                       style={{ fontFamily: font.cssFamily }}
-                      className="text-sm text-muted-foreground"
+                      className="font-arabic-sample text-sm text-muted-foreground"
                       dir="rtl"
                       lang="ar"
                     >
@@ -1016,7 +1016,9 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
             aria-pressed={repeatAfterMe.enabled}
           >
             <Mic size={15} />
-            <span>Repeat After Me</span>
+            <span>
+              Repeat<span className="repeat-word-extra"> After Me</span>
+            </span>
           </button>
 
           {/* Transliteration toggle */}
@@ -1385,7 +1387,7 @@ export const QuranReadAlongPlayer: React.FC<QuranReadAlongPlayerProps> = ({
 
           {/* Reciter + Speed + A-B Ayah Loop */}
           <div className="controls-group controls-study">
-            <div className="flex items-center gap-1.5" title="Switch Reciter">
+            <div className="reciter-control-wrap flex items-center gap-1.5" title="Switch Reciter">
               <ReciterCombobox
                 value={reciterId}
                 onValueChange={(value) => {

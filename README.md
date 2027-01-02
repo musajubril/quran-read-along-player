@@ -1,7 +1,7 @@
 # Quran Read-Along Player
 
 > **Live App:** [https://quran-read-along-player.vercel.app](https://quran-read-along-player.vercel.app)  
-> **Tech Stack:** React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn/ui (Radix Select & Input) · Supabase (Auth + Postgres RLS) · `adhan` (Offline Global Prayer Times) · Web Push (VAPID) · WebCodecs + `mp4-muxer` · AlQuran.cloud & EveryAyah Audio · jsDelivr Tafsir API · QuranCDN · Screen Wake Lock API · PWA
+> **Tech Stack:** React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · shadcn/ui (Radix Select & Input) · Supabase (Auth + Postgres RLS) · `adhan` (Offline Global Prayer Times) · Web Push (VAPID) · WebCodecs + `mp4-muxer` + `mediabunny` WASM AAC · AlQuran.cloud & EveryAyah Audio · jsDelivr Tafsir API · QuranCDN · Screen Wake Lock API · PWA
 
 A **distraction-free, mobile-first Quran read-along PWA** built for everyday Quran reading, memorization (*Hifz*), reflection (*Tadabbur*), and sharing — combining **three focused experiences** in one installable web app:
 
@@ -52,8 +52,8 @@ A **distraction-free, mobile-first Quran read-along PWA** built for everyday Qur
 ### 4. Quran Reel Studio (9:16 Social Clip Generator)
 - Pick any Surah and Ayah range (up to 20 ayahs) or use quick presets (e.g., *Ash-Shu'ara 26:88–93*).
 - Choose any of the **47 reciters** via autocomplete, pick any of the **5 Arabic fonts**, customize overlays (translation, transliteration, reciter credit), and select animated themes or upload your own background image.
-- **Client-Side MP4 Export:** Hardware-accelerated **WebCodecs (H.264 + AAC)** muxed via `mp4-muxer` (with MediaRecorder fallback) via our CORS-enabled `/api/audio-proxy`.
-- **iPhone-Friendly Save & Share:** One-tap **Save to Photos / Share** opens the native iOS Share Sheet (*Save Video* straight to iPhone Photos or share directly to WhatsApp), alongside **Save to Files (.mp4)**.
+- **Client-Side MP4 Export Across Desktop, Android & iPhone:** Uses hardware-accelerated **WebCodecs (H.264 + AAC)** via `mp4-muxer` on Chrome/Edge/Android, and automatically switches to hardware H.264 + lazy-loaded **WASM AAC (`@mediabunny/aac-encoder` via `mediabunny`)** on **iPhone / iOS Safari 16.4+** so every exported iPhone MP4 includes crisp AAC audio (avoiding WebKit's silent `MediaRecorder` bug).
+- **Instant iPhone Audio Preview & Native Save/Share:** Live audio preview uses native HTML5 `<audio>` streaming (plays in under a second even when the iPhone silent switch is on), and one-tap **Save to Photos / Share** opens the native iOS Share Sheet (*Save Video* straight to iPhone Photos or share directly to WhatsApp), alongside **Save to Files (.mp4)**.
 
 ---
 

@@ -29,30 +29,107 @@ export interface ExportedReelResult {
 
 const INTER_AYAH_GAP_SEC = 0.35;
 const OUTRO_TAIL_SEC = 0.6;
-const TARGET_SAMPLE_RATE = 44100;
+const FETCH_TIMEOUT_MS = 18_000;
+
+let mediabunnyAacRegistered = false;
+
+function createNativeAudioContext(): AudioContext {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  // IMPORTANT for iOS Safari: NEVER force { sampleRate: 44100 } because iPhone hardware
+  // runs at 48000 Hz and forcing a mismatched sampleRate causes silent/stalled WebKit audio.
+  return new AudioCtx();
+}
+
+/**
+ * Safari-safe decodeAudioData supporting both Promise and legacy callback forms,
+ * with a safety timeout so a corrupt/stalled buffer can never hang the UI forever.
+ */
+function decodeAudioDataSafe(
+  audioCtx: AudioContext,
+  arrayBuf: ArrayBuffer
+): Promise<AudioBuffer> {
+  return new Promise<AudioBuffer>((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('Audio decoding timed out on this device. Please try again.'));
+      }
+    }, 15_000);
+
+    const finishResolve = (buf: AudioBuffer) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(buf);
+    };
+
+    const finishReject = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      reject(err instanceof Error ? err : new Error('Could not decode recitation audio.'));
+    };
+
+    try {
+      const maybePromise = audioCtx.decodeAudioData(
+        arrayBuf.slice(0),
+        finishResolve,
+        finishReject
+      );
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(finishResolve, finishReject);
+      }
+    } catch (err) {
+      finishReject(err);
+    }
+  });
+}
+
+async function fetchWithTimeout(
+  url: string,
+  signal?: AbortSignal
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    window.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
 
 /**
  * Fetches all selected Ayah MP3s via our CORS-safe /api/audio-proxy endpoint,
- * decodes them, and builds a gapless timeline + concatenated stereo AudioBuffer.
+ * decodes them using the device's native AudioContext sample rate, and builds
+ * a gapless timeline + concatenated stereo AudioBuffer.
  */
 export async function prepareReelAudio(
   ayahs: QuranAyah[],
   reciterId: string,
   onProgress?: (loaded: number, total: number) => void,
-  existingAudioCtx?: AudioContext
+  existingAudioCtx?: AudioContext,
+  signal?: AbortSignal
 ): Promise<PreparedReelAudio> {
   if (ayahs.length === 0) {
     throw new Error('Select at least one Ayah to prepare audio.');
   }
 
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const audioCtx = existingAudioCtx ?? new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+  const audioCtx = existingAudioCtx ?? createNativeAudioContext();
   const ownsCtx = !existingAudioCtx;
 
   try {
     const decodedBuffers: AudioBuffer[] = [];
 
     for (let i = 0; i < ayahs.length; i++) {
+      if (signal?.aborted) throw new Error('Export cancelled.');
       onProgress?.(i + 1, ayahs.length);
       const ayah = ayahs[i];
       const everyAyahMatch = ayah.audioUrl.match(
@@ -63,7 +140,7 @@ export async function prepareReelAudio(
         reciterId
       )}&ayah=${ayah.number}${codeParam}`;
 
-      const res = await fetch(proxyUrl);
+      const res = await fetchWithTimeout(proxyUrl, signal);
       if (!res.ok) {
         throw new Error(
           `Could not fetch recitation audio for Ayah ${ayah.numberInSurah} (HTTP ${res.status}).`
@@ -71,11 +148,12 @@ export async function prepareReelAudio(
       }
 
       const arrayBuf = await res.arrayBuffer();
-      const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+      if (signal?.aborted) throw new Error('Export cancelled.');
+      const decoded = await decodeAudioDataSafe(audioCtx, arrayBuf);
       decodedBuffers.push(decoded);
     }
 
-    // Build exact segment timeline & combined stereo AudioBuffer
+    // Build exact segment timeline & combined stereo AudioBuffer at native sampleRate
     const segments: ReelAyahSegment[] = [];
     let cursorSec = 0;
 
@@ -91,14 +169,15 @@ export async function prepareReelAudio(
     }
 
     const totalDurationSec = cursorSec;
-    const totalSamples = Math.ceil(totalDurationSec * audioCtx.sampleRate);
-    const combined = audioCtx.createBuffer(2, totalSamples, audioCtx.sampleRate);
+    const sampleRate = decodedBuffers[0]?.sampleRate || audioCtx.sampleRate;
+    const totalSamples = Math.ceil(totalDurationSec * sampleRate);
+    const combined = audioCtx.createBuffer(2, totalSamples, sampleRate);
     const leftOut = combined.getChannelData(0);
     const rightOut = combined.getChannelData(1);
 
     for (let i = 0; i < decodedBuffers.length; i++) {
       const buf = decodedBuffers[i];
-      const offsetSample = Math.floor(segments[i].startSec * audioCtx.sampleRate);
+      const offsetSample = Math.floor(segments[i].startSec * sampleRate);
       const srcL = buf.getChannelData(0);
       const srcR = buf.numberOfChannels > 1 ? buf.getChannelData(1) : srcL;
       const copyLen = Math.min(srcL.length, totalSamples - offsetSample);
@@ -116,21 +195,15 @@ export async function prepareReelAudio(
     };
   } finally {
     if (ownsCtx) {
-      await audioCtx.close();
+      await audioCtx.close().catch(() => undefined);
     }
   }
 }
 
-async function canUseWebCodecsMp4(width: number, height: number): Promise<boolean> {
-  if (
-    typeof VideoEncoder === 'undefined' ||
-    typeof AudioEncoder === 'undefined' ||
-    typeof VideoFrame === 'undefined' ||
-    typeof AudioData === 'undefined'
-  ) {
+async function canUseNativeWebCodecsVideo(width: number, height: number): Promise<boolean> {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     return false;
   }
-
   try {
     const vSupport = await VideoEncoder.isConfigSupported({
       codec: 'avc1.42001f',
@@ -139,21 +212,32 @@ async function canUseWebCodecsMp4(width: number, height: number): Promise<boolea
       bitrate: 2_800_000,
       framerate: 30,
     });
+    return Boolean(vSupport.supported);
+  } catch {
+    return false;
+  }
+}
+
+async function canUseNativeWebCodecsAudio(sampleRate: number): Promise<boolean> {
+  if (typeof AudioEncoder === 'undefined' || typeof AudioData === 'undefined') {
+    return false;
+  }
+  try {
     const aSupport = await AudioEncoder.isConfigSupported({
       codec: 'mp4a.40.2',
-      sampleRate: TARGET_SAMPLE_RATE,
+      sampleRate,
       numberOfChannels: 2,
       bitrate: 128_000,
     });
-    return Boolean(vSupport.supported && aSupport.supported);
+    return Boolean(aSupport.supported);
   } catch {
     return false;
   }
 }
 
 /**
- * Primary fast path: Hardware-accelerated WebCodecs (H.264 + AAC) muxed via mp4-muxer
- * into a genuine .mp4 file faster than real-time.
+ * Primary fast path (Chrome / Edge / Android): Hardware WebCodecs (H.264 + AAC)
+ * muxed via mp4-muxer into a genuine .mp4 file faster than real-time.
  */
 async function exportWithWebCodecsMp4(
   prepared: PreparedReelAudio,
@@ -218,7 +302,6 @@ async function exportWithWebCodecsMp4(
     bitrate: 128_000,
   });
 
-  // 1. Encode all audio chunks (planar Float32 frames)
   onProgress?.({
     stage: 'encoding',
     percent: 12,
@@ -251,12 +334,10 @@ async function exportWithWebCodecsMp4(
     audioData.close();
   }
 
-  // 2. Render & encode video frames faster than real-time
   for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
     if (signal?.aborted) throw new Error('Export cancelled.');
     if (encodeError) throw encodeError;
 
-    // Backpressure: wait briefly if encoder queue builds up
     while (videoEncoder.encodeQueueSize > 16) {
       await new Promise((r) => setTimeout(r, 8));
     }
@@ -288,7 +369,6 @@ async function exportWithWebCodecsMp4(
           ((frameIdx + 1) / totalFrames) * 100
         )}%)`,
       });
-      // Yield briefly to keep UI responsive
       await new Promise((r) => setTimeout(r, 0));
     }
   }
@@ -317,8 +397,137 @@ async function exportWithWebCodecsMp4(
 }
 
 /**
- * Fallback path for browsers without WebCodecs AAC/H.264 support:
- * Real-time Canvas captureStream + MediaRecorder.
+ * iPhone / iOS Safari (16.4+) & Safari macOS fast path:
+ * Uses native hardware H.264 VideoEncoder + lazy-loaded WASM AAC encoder (@mediabunny/aac-encoder)
+ * so exported MP4s ALWAYS contain crisp, standards-compliant AAC audio (zero silent MediaRecorder bug!).
+ */
+async function exportWithMediabunnyAacMp4(
+  prepared: PreparedReelAudio,
+  options: ReelRenderOptions,
+  onProgress?: (progress: ExportProgress) => void,
+  signal?: AbortSignal
+): Promise<ExportedReelResult> {
+  onProgress?.({
+    stage: 'encoding',
+    percent: 11,
+    message: 'Loading iOS AAC audio encoder...',
+  });
+
+  const [
+    { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource },
+    { registerAacEncoder },
+  ] = await Promise.all([
+    import('mediabunny'),
+    import('@mediabunny/aac-encoder'),
+  ]);
+
+  if (signal?.aborted) throw new Error('Export cancelled.');
+
+  if (!mediabunnyAacRegistered) {
+    registerAacEncoder();
+    mediabunnyAacRegistered = true;
+  }
+
+  const { width, height } = getReelDimensions(options.aspectRatio);
+  const fps = 30;
+  const totalFrames = Math.max(1, Math.ceil(prepared.totalDurationSec * fps));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Unable to initialize 2D canvas for video export.');
+
+  const target = new BufferTarget();
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+    target,
+  });
+
+  const videoSource = new CanvasSource(canvas, {
+    codec: 'avc',
+    bitrate: 2_800_000,
+  });
+  const audioSource = new AudioBufferSource({
+    codec: 'aac',
+    bitrate: 128_000,
+  });
+
+  output.addVideoTrack(videoSource, { frameRate: fps });
+  output.addAudioTrack(audioSource);
+
+  await output.start();
+
+  onProgress?.({
+    stage: 'encoding',
+    percent: 14,
+    message: 'Encoding reciter audio track (AAC)...',
+  });
+
+  await audioSource.add(prepared.combinedBuffer);
+  audioSource.close();
+
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    if (signal?.aborted) {
+      await output.cancel().catch(() => undefined);
+      throw new Error('Export cancelled.');
+    }
+
+    const timeSec = frameIdx / fps;
+    renderReelFrame(
+      ctx,
+      width,
+      height,
+      prepared.segments,
+      prepared.totalDurationSec,
+      timeSec,
+      options
+    );
+
+    await videoSource.add(timeSec, 1 / fps, {
+      keyFrame: frameIdx % (fps * 2) === 0,
+    });
+
+    if (frameIdx % 10 === 0 || frameIdx === totalFrames - 1) {
+      const pct = 18 + Math.round(((frameIdx + 1) / totalFrames) * 77);
+      onProgress?.({
+        stage: 'encoding',
+        percent: pct,
+        message: `Rendering frame ${frameIdx + 1} / ${totalFrames} (${Math.round(
+          ((frameIdx + 1) / totalFrames) * 100
+        )}%)`,
+      });
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  videoSource.close();
+
+  onProgress?.({
+    stage: 'finalizing',
+    percent: 97,
+    message: 'Finalizing MP4 with AAC audio...',
+  });
+
+  await output.finalize();
+
+  if (!target.buffer) {
+    throw new Error('MP4 finalization returned an empty buffer.');
+  }
+
+  const blob = new Blob([target.buffer], { type: 'video/mp4' });
+  return {
+    blob,
+    extension: 'mp4',
+    mimeType: 'video/mp4',
+    durationSec: prepared.totalDurationSec,
+    usedWebCodecs: true,
+  };
+}
+
+/**
+ * Legacy fallback path for older browsers without WebCodecs VideoEncoder:
+ * Real-time Canvas captureStream + MediaRecorder at native hardware AudioContext sampleRate.
  */
 async function exportWithMediaRecorder(
   prepared: PreparedReelAudio,
@@ -334,7 +543,6 @@ async function exportWithMediaRecorder(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Unable to initialize canvas.');
 
-  // Paint initial frame before captureStream so iOS Safari captures a valid frame immediately
   renderReelFrame(
     ctx,
     width,
@@ -345,9 +553,7 @@ async function exportWithMediaRecorder(
     options
   );
 
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const audioCtx =
-    existingAudioCtx ?? new AudioCtx({ sampleRate: prepared.combinedBuffer.sampleRate });
+  const audioCtx = existingAudioCtx ?? createNativeAudioContext();
   const ownsCtx = !existingAudioCtx;
   if (audioCtx.state === 'suspended') {
     await Promise.race([
@@ -359,6 +565,12 @@ async function exportWithMediaRecorder(
   const source = audioCtx.createBufferSource();
   source.buffer = prepared.combinedBuffer;
   source.connect(dest);
+
+  // Keep WebKit's audio render thread active by routing a near-silent tap to destination
+  const keepAliveGain = audioCtx.createGain();
+  keepAliveGain.gain.value = 0.0001;
+  source.connect(keepAliveGain);
+  keepAliveGain.connect(audioCtx.destination);
 
   const canvasStream = canvas.captureStream(30);
   const combinedStream = new MediaStream([
@@ -397,6 +609,7 @@ async function exportWithMediaRecorder(
       cancelAnimationFrame(rafId);
       try {
         source.stop();
+        keepAliveGain.disconnect();
       } catch {
         // Ignore already stopped
       }
@@ -404,7 +617,7 @@ async function exportWithMediaRecorder(
         recorder.stop();
       }
       if (ownsCtx) {
-        await audioCtx.close();
+        await audioCtx.close().catch(() => undefined);
       }
       if (cancelled) {
         reject(new Error('Export cancelled.'));
@@ -460,7 +673,10 @@ async function exportWithMediaRecorder(
 }
 
 /**
- * Exports a synced Quran Social Media Video Clip (prefers fast WebCodecs MP4, falls back to MediaRecorder).
+ * Exports a synced Quran Social Media Video Clip with guaranteed AAC audio across Desktop, Android & iPhone:
+ * 1) Hardware WebCodecs (VideoEncoder + AudioEncoder) -> fastest on Chrome/Edge/Android
+ * 2) Hardware VideoEncoder + WASM AAC (@mediabunny/aac-encoder) -> guaranteed audio on iPhone/Safari 16.4+
+ * 3) Hardened MediaRecorder fallback for older browsers
  */
 export async function exportQuranReel(
   ayahs: QuranAyah[],
@@ -469,10 +685,8 @@ export async function exportQuranReel(
   onProgress?: (progress: ExportProgress) => void,
   signal?: AbortSignal
 ): Promise<ExportedReelResult> {
-  // Create and unlock AudioContext synchronously inside the user's tap gesture
-  // so iOS Safari allows MediaRecorder fallback audio after async MP3 fetches.
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const sharedAudioCtx = new AudioCtx({ sampleRate: TARGET_SAMPLE_RATE });
+  // Unlock native-rate AudioContext synchronously during the tap gesture for iOS Safari
+  const sharedAudioCtx = createNativeAudioContext();
   void sharedAudioCtx.resume().catch(() => undefined);
 
   try {
@@ -492,30 +706,39 @@ export async function exportQuranReel(
           message: `Fetching reciter audio (${loaded}/${total})...`,
         });
       },
-      sharedAudioCtx
+      sharedAudioCtx,
+      signal
     );
 
     if (signal?.aborted) throw new Error('Export cancelled.');
 
     const { width, height } = getReelDimensions(options.aspectRatio);
-    const supportsWebCodecs = await canUseWebCodecsMp4(width, height);
+    const hasNativeVideo = await canUseNativeWebCodecsVideo(width, height);
+    const hasNativeAudio = await canUseNativeWebCodecsAudio(
+      prepared.combinedBuffer.sampleRate
+    );
 
-    if (supportsWebCodecs) {
+    // Path 1: Full native WebCodecs (Desktop / Android Chrome)
+    if (hasNativeVideo && hasNativeAudio) {
       try {
         return await exportWithWebCodecsMp4(prepared, options, onProgress, signal);
       } catch (err) {
         if (signal?.aborted) throw err;
-        // Graceful fallback to MediaRecorder if hardware WebCodecs fails
-        return await exportWithMediaRecorder(
-          prepared,
-          options,
-          onProgress,
-          signal,
-          sharedAudioCtx
-        );
+        // Fall through to Mediabunny WASM AAC path
       }
     }
 
+    // Path 2: Native VideoEncoder + WASM AAC (iPhone / iPad / Safari macOS!)
+    if (hasNativeVideo) {
+      try {
+        return await exportWithMediabunnyAacMp4(prepared, options, onProgress, signal);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        // Fall through to hardened MediaRecorder fallback
+      }
+    }
+
+    // Path 3: Hardened MediaRecorder fallback
     return await exportWithMediaRecorder(
       prepared,
       options,

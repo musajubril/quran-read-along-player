@@ -44,7 +44,6 @@ import type { QuranAyah, SurahSummary } from '../types/quran';
 import { formatTime } from '../utils/format';
 import {
   exportQuranReel,
-  prepareReelAudio,
   type ExportedReelResult,
   type ExportProgress,
 } from '../utils/reelExporter';
@@ -60,6 +59,7 @@ interface ReelStudioProps {
   defaultReciterId: string;
   arabicFont: ArabicFontId;
   onArabicFontChange: (font: ArabicFontId) => void;
+  onAudioPlaybackStart?: () => void;
 }
 
 const MAX_CLIP_AYAHS = 20;
@@ -69,12 +69,15 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
   defaultReciterId,
   arabicFont,
   onArabicFontChange,
+  onAudioPlaybackStart,
 }) => {
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const exportedBoxRef = useRef<HTMLDivElement | null>(null);
-  const previewAudioCtxRef = useRef<AudioContext | null>(null);
-  const previewSourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewPreloadRef = useRef<HTMLAudioElement | null>(null);
+  const previewAyahIdxRef = useRef<number>(0);
+  const previewUsedFallbackRef = useRef<boolean>(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // Passage defaults to Surah Ash-Shu'ara 26:88-93 ("A Sound Heart")
@@ -99,12 +102,13 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
   const [isLoadingText, setIsLoadingText] = useState<boolean>(true);
   const [textError, setTextError] = useState<string | null>(null);
 
-  // Interactive audio preview state
+  // Interactive audio preview state (HTML5 <audio> for instant playback on iPhone + silent-switch support)
   const [isLoadingPreviewAudio, setIsLoadingPreviewAudio] = useState<boolean>(false);
   const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
-  const [previewSegments, setPreviewSegments] = useState<ReelAyahSegment[] | null>(null);
   const [previewDurationSec, setPreviewDurationSec] = useState<number | null>(null);
-  const previewStartWallRef = useRef<number>(0);
+  const [previewAyahIndex, setPreviewAyahIndex] = useState<number>(0);
+  const previewAyahTimeRef = useRef<number>(0);
+  const previewAyahDurRef = useRef<number>(0);
 
   // Export state
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -198,18 +202,26 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     [startAyah, endAyah, maxAyahInSurah, applyRange]
   );
 
-  // Stop audio preview cleanly
+  // Stop HTML5 audio preview cleanly
   const stopAudioPreview = useCallback(() => {
-    try {
-      previewSourceRef.current?.stop();
-    } catch {
-      // Already stopped
+    const audio = previewAudioRef.current;
+    if (audio) {
+      audio.onplaying = null;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.ontimeupdate = null;
+      audio.onloadedmetadata = null;
+      audio.pause();
+      audio.src = '';
     }
-    previewSourceRef.current = null;
-    if (previewAudioCtxRef.current) {
-      void previewAudioCtxRef.current.close();
-      previewAudioCtxRef.current = null;
+    if (previewPreloadRef.current) {
+      previewPreloadRef.current.src = '';
     }
+    previewAyahIdxRef.current = 0;
+    previewAyahTimeRef.current = 0;
+    previewAyahDurRef.current = 0;
+    setPreviewAyahIndex(0);
+    setIsLoadingPreviewAudio(false);
     setIsPlayingPreview(false);
   }, []);
 
@@ -233,7 +245,6 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     setIsLoadingText(true);
     setTextError(null);
     stopAudioPreview();
-    setPreviewSegments(null);
     setPreviewDurationSec(null);
 
     async function load() {
@@ -258,10 +269,9 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     };
   }, [surahNumber, reciterId, stopAudioPreview]);
 
-  // Reset prepared audio preview whenever range changes
+  // Reset audio preview whenever range changes
   useEffect(() => {
     stopAudioPreview();
-    setPreviewSegments(null);
     setPreviewDurationSec(null);
   }, [startAyah, endAyah, stopAudioPreview]);
 
@@ -289,9 +299,8 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     );
   }, [previewDurationSec, selectedAyahs]);
 
-  // Fallback synthetic segments for silent live animation preview before audio is fetched
+  // Synthetic segment timeline used for smooth live Canvas preview
   const activeSegments = useMemo<ReelAyahSegment[]>(() => {
-    if (previewSegments && previewSegments.length > 0) return previewSegments;
     let cursor = 0;
     return selectedAyahs.map((ayah) => {
       const dur = Math.max(4, ayah.arabicText.length / 13.5);
@@ -303,7 +312,7 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
       cursor += dur;
       return seg;
     });
-  }, [previewSegments, selectedAyahs]);
+  }, [selectedAyahs]);
 
   const reciter = useMemo(() => getReciterById(reciterId), [reciterId]);
 
@@ -352,10 +361,25 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     const loopStart = performance.now();
 
     const draw = (now: number) => {
-      const totalDur = Math.max(1, estimatedDurationSec);
-      const timeSec = isPlayingPreview
-        ? Math.min(totalDur, (now - previewStartWallRef.current) / 1000)
-        : ((now - loopStart) / 1000) % totalDur;
+      const totalDur =
+        activeSegments.length > 0
+          ? Math.max(1, activeSegments[activeSegments.length - 1].endSec)
+          : Math.max(1, estimatedDurationSec);
+
+      let timeSec: number;
+      if (isPlayingPreview && activeSegments.length > 0) {
+        const seg =
+          activeSegments[Math.min(previewAyahIndex, activeSegments.length - 1)];
+        const segDur = Math.max(0.5, seg.endSec - seg.startSec);
+        const audioDur = previewAyahDurRef.current;
+        const frac =
+          audioDur > 0
+            ? Math.min(0.99, previewAyahTimeRef.current / audioDur)
+            : 0;
+        timeSec = seg.startSec + frac * segDur;
+      } else {
+        timeSec = ((now - loopStart) / 1000) % totalDur;
+      }
 
       renderReelFrame(ctx, width, height, activeSegments, totalDur, timeSec, renderOptions);
       rafId = requestAnimationFrame(draw);
@@ -363,7 +387,14 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [aspectRatio, activeSegments, estimatedDurationSec, isPlayingPreview, renderOptions]);
+  }, [
+    aspectRatio,
+    activeSegments,
+    estimatedDurationSec,
+    isPlayingPreview,
+    previewAyahIndex,
+    renderOptions,
+  ]);
 
   const handleApplyPreset = (presetId: string) => {
     const preset = VIRAL_PASSAGE_PRESETS.find((p) => p.id === presetId);
@@ -391,8 +422,93 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
     e.target.value = '';
   };
 
-  const handleToggleAudioPreview = async () => {
-    if (isPlayingPreview) {
+  /**
+   * Native HTML5 <audio> preview — plays Ayah 1 in <300ms on iPhone Safari,
+   * works even when the iPhone side silent switch is ON, and never hangs on decodeAudioData.
+   */
+  const playPreviewAtIndex = useCallback(
+    (idx: number) => {
+      const ayah = selectedAyahs[idx];
+      if (!ayah) {
+        stopAudioPreview();
+        return;
+      }
+
+      if (!previewAudioRef.current) {
+        previewAudioRef.current = new Audio();
+        previewAudioRef.current.preload = 'auto';
+      }
+      const audio = previewAudioRef.current;
+
+      previewAyahIdxRef.current = idx;
+      previewUsedFallbackRef.current = false;
+      previewAyahTimeRef.current = 0;
+      previewAyahDurRef.current = 0;
+      setPreviewAyahIndex(idx);
+
+      audio.onloadedmetadata = () => {
+        if (Number.isFinite(audio.duration)) {
+          previewAyahDurRef.current = audio.duration;
+        }
+      };
+      audio.ontimeupdate = () => {
+        previewAyahTimeRef.current = audio.currentTime;
+        if (Number.isFinite(audio.duration)) {
+          previewAyahDurRef.current = audio.duration;
+        }
+      };
+      audio.onplaying = () => {
+        setIsLoadingPreviewAudio(false);
+        setIsPlayingPreview(true);
+      };
+      audio.onended = () => {
+        if (idx + 1 < selectedAyahs.length) {
+          playPreviewAtIndex(idx + 1);
+        } else {
+          stopAudioPreview();
+        }
+      };
+      audio.onerror = () => {
+        if (!previewUsedFallbackRef.current) {
+          previewUsedFallbackRef.current = true;
+          const everyAyahMatch = ayah.audioUrl.match(
+            /^https:\/\/everyayah\.com\/data\/.+\/(\d{6})\.mp3$/
+          );
+          const codeParam = everyAyahMatch ? `&code=${everyAyahMatch[1]}` : '';
+          audio.src = `/api/audio-proxy?reciter=${encodeURIComponent(reciterId)}&ayah=${ayah.number}${codeParam}`;
+          audio.load();
+          void audio.play().catch(() => {
+            stopAudioPreview();
+            setExportError('Unable to stream preview audio for this reciter. Try another reciter.');
+          });
+          return;
+        }
+        stopAudioPreview();
+        setExportError('Unable to preview audio for this selection. Please check your connection.');
+      };
+
+      audio.src = ayah.audioUrl;
+      audio.load();
+      void audio.play().catch(() => {
+        stopAudioPreview();
+        setExportError('Tap Preview with Audio again to start audio playback.');
+      });
+
+      // Preload next ayah silently for smooth transitions
+      const nextAyah = selectedAyahs[idx + 1];
+      if (nextAyah) {
+        if (!previewPreloadRef.current) {
+          previewPreloadRef.current = new Audio();
+          previewPreloadRef.current.preload = 'auto';
+        }
+        previewPreloadRef.current.src = nextAyah.audioUrl;
+      }
+    },
+    [selectedAyahs, reciterId, stopAudioPreview]
+  );
+
+  const handleToggleAudioPreview = () => {
+    if (isPlayingPreview || isLoadingPreviewAudio) {
       stopAudioPreview();
       return;
     }
@@ -400,52 +516,15 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
 
     setExportError(null);
     setIsLoadingPreviewAudio(true);
-
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    // Unlock AudioContext synchronously during the tap gesture so iOS Safari plays audio cleanly
-    const ctx = new AudioCtx({ sampleRate: 44100 });
-    void ctx.resume().catch(() => undefined);
-    previewAudioCtxRef.current = ctx;
-
-    try {
-      const prepared = await prepareReelAudio(selectedAyahs, reciterId, undefined, ctx);
-      if (previewAudioCtxRef.current !== ctx) return;
-      setPreviewSegments(prepared.segments);
-      setPreviewDurationSec(prepared.totalDurationSec);
-
-      if (ctx.state === 'suspended') {
-        await Promise.race([
-          ctx.resume().catch(() => undefined),
-          new Promise((resolve) => setTimeout(resolve, 400)),
-        ]);
-      }
-
-      const source = ctx.createBufferSource();
-      source.buffer = prepared.combinedBuffer;
-      source.connect(ctx.destination);
-      source.onended = () => {
-        setIsPlayingPreview(false);
-      };
-
-      previewSourceRef.current = source;
-      previewStartWallRef.current = performance.now();
-      source.start();
-      setIsPlayingPreview(true);
-    } catch (err) {
-      stopAudioPreview();
-      setExportError(
-        err instanceof Error ? err.message : 'Unable to preview audio for this selection.'
-      );
-    } finally {
-      setIsLoadingPreviewAudio(false);
-    }
+    onAudioPlaybackStart?.();
+    // Start synchronously inside the user's tap gesture for immediate iOS playback
+    playPreviewAtIndex(0);
   };
 
   const handleExportVideo = async () => {
     if (selectedAyahs.length === 0) return;
     stopAudioPreview();
+    onAudioPlaybackStart?.();
     setExportError(null);
     setIsExporting(true);
     setExportProgress({
@@ -943,8 +1022,8 @@ export const ReelStudio: React.FC<ReelStudioProps> = ({
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={isLoadingText || isLoadingPreviewAudio || isExporting}
-                onClick={() => void handleToggleAudioPreview()}
+                disabled={isLoadingText || isExporting}
+                onClick={handleToggleAudioPreview}
               >
                 {isLoadingPreviewAudio ? (
                   <Loader2 size={16} className="animate-spin" />

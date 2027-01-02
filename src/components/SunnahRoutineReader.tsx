@@ -605,7 +605,9 @@ export const SunnahRoutineReader: React.FC<SunnahRoutineReaderProps> = ({
             aria-pressed={repeatAfterMe.enabled}
           >
             <Mic size={15} />
-            <span>Repeat After Me</span>
+            <span>
+              Repeat<span className="repeat-word-extra"> After Me</span>
+            </span>
           </button>
 
           <button
